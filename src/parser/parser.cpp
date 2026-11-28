@@ -612,12 +612,17 @@ void Parser::add_implicit_alias_imports() {
     auto &aliases = file_node_ptr->file_namespace->public_symbols.aliased_imports;
     aliases.emplace("Core", core_root_namespace.get());
 
-    const std::optional<PackageRoot *> root = PackageRoot::get_from_path(file_hash.path);
+    const std::optional<Package::Root *> root = Package::get_from_path(file_hash.path);
     if (!root.has_value()) {
         return;
     }
-    for (const auto &[dep_name, dep_root] : root.value()->deps) {
-        if (!dep_root->lib_file.has_value() || aliases.find(dep_name) != aliases.end()) {
+    ASSERT(std::holds_alternative<Package::FlintDep>(*root.value()));
+    for (const auto &[dep_name, dep_root] : std::get<Package::FlintDep>(*root.value()).deps) {
+        if (!std::holds_alternative<Package::FlintDep>(*dep_root)) {
+            continue;
+        }
+        const Package::FlintDep &dep = std::get<Package::FlintDep>(*dep_root);
+        if (!dep.lib_file.has_value() || aliases.find(dep_name) != aliases.end()) {
             continue;
         }
         aliases.emplace(dep_name, nullptr);
@@ -646,7 +651,7 @@ std::optional<Namespace *> Parser::resolve_import_target(Namespace *const file_n
     if (segments.front() == "Core" && core_root_namespace != nullptr) {
         current = core_root_namespace.get();
     } else if (segments.size() == 1) {
-        const std::optional<std::filesystem::path> lib = PackageRoot::get_lib_file(file_namespace->file_path, segments.front());
+        const std::optional<std::filesystem::path> lib = Package::get_lib_file(file_namespace->file_path, segments.front());
         if (!lib.has_value()) {
             return std::nullopt;
         }

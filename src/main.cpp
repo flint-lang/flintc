@@ -46,7 +46,7 @@ int main(int argc, char *argv[]) {
     main_file_path = clp.source_file_path;
 
     Profiler::start_task("ALL");
-    if (!PackageRoot::init()) {
+    if (!Package::init()) {
         Profiler::end_task("ALL");
         return 1;
     }

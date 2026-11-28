@@ -158,7 +158,7 @@ bool Parser::add_next_main_node(std::vector<Line> &lines) {
                     // since the first segment may be an alias declared later in the file.
                 } else {
                     ASSERT(import_vec.size() == 1);
-                    const auto &lib = PackageRoot::get_lib_file(file_hash.path, import_vec.front());
+                    const auto &lib = Package::get_lib_file(file_hash.path, import_vec.front());
                     if (!lib.has_value()) {
                         return false;
                     }

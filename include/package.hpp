@@ -13,26 +13,57 @@
 #include <sstream>
 #include <string_view>
 #include <unordered_map>
+#include <variant>
 #include <vector>
 
-/// @struct `PackageRoot`
-/// @brief Struct which represents the root of a given Flint package
-struct PackageRoot {
-    /// @var `root`
-    /// @brief The root of the package contianing the `flint.toml` file
-    std::filesystem::path root;
+/// @struct `Package`
+/// @brief Struct which represents a Package, both Flint and extern packages
+struct Package {
+    struct FlintDep;
+    struct ExtDep;
+    using Root = std::variant<FlintDep, ExtDep>;
 
-    /// @var `deps`
-    /// @brief A map of all dependencies declared in the `flint.toml` file
-    std::unordered_map<std::string, PackageRoot *> deps;
+    /// @struct `FlintDep`
+    /// @brief If `kind` == "flint" then we are dealing with a Flint dependency. Such dependencies contain a `flint.toml` file (`root`)
+    /// and potentially contain dependencies and potentially define a `lib` file
+    struct FlintDep {
+        /// @var `root`
+        /// @brief The root of the package contianing the `flint.toml` file
+        std::filesystem::path root;
 
-    /// @var `lib_file`
-    /// @brief The 'lib' file declared in the dependency
-    std::optional<std::filesystem::path> lib_file;
+        /// @var `deps`
+        /// @brief A map of all dependencies declared in the `flint.toml` file
+        std::unordered_map<std::string, Root *> deps;
+
+        /// @var `lib_file`
+        /// @brief The 'lib' file declared in the dependency
+        std::optional<std::filesystem::path> lib_file;
+    };
+
+    /// @struct `ExtDep`
+    /// @brief If `kind` != "flint" then we are dealing with extern dependencies of other languages, like `fip-c` for example. Such
+    /// dependencies have a config file declared for them, and a root path
+    struct ExtDep {
+        /// @var `kind`
+        /// @brief The kind of the extern interop module used for this extern dependency, like `fip-c` for example
+        std::string kind;
+
+        /// @var `root`
+        /// @brief The root of the package containing the extern source code, this root will be the CWD of the spawned interop module
+        std::filesystem::path root;
+
+        /// @var `config`
+        /// @brief Path to the configuration file of this extern dependency, located in `flint/ext/<dep_name>.toml`
+        std::filesystem::path config;
+
+        /// @var `gen`
+        /// @brief Path to the auto-generated flint file located in `flint/.gen/<dep_name>.ft`
+        std::filesystem::path gen;
+    };
 
     /// @var `roots`
     /// @brief A list of all roots of this project. Every parsed file will point to one specific PackageRoot
-    static inline std::vector<std::unique_ptr<PackageRoot>> roots;
+    static inline std::vector<std::unique_ptr<Root>> roots;
 
     /// @function `init`
     /// @brief Initializes all packages by parsing the main `flint.toml` file
@@ -40,16 +71,16 @@ struct PackageRoot {
         PROFILE_SCOPE("PackageRoot::init");
         const std::filesystem::path cwd = std::filesystem::current_path();
         const std::filesystem::path main_toml_path = cwd / "flint.toml";
-        if (!std::filesystem::exists(main_toml_path)) {
+        if (!std::filesystem::is_regular_file(main_toml_path)) {
             // This project does not contain a 'flint.toml' file and thus does not have any dependencies
             return true;
         }
 
-        const std::optional<PackageRoot> &result = parse_toml(main_toml_path);
+        const std::optional<FlintDep> &result = parse_toml(main_toml_path);
         if (!result.has_value()) {
             return false;
         }
-        roots.insert(roots.begin(), std::make_unique<PackageRoot>(std::move(result.value())));
+        roots.insert(roots.begin(), std::make_unique<Root>(std::move(result.value())));
         return true;
     }
 
@@ -57,38 +88,33 @@ struct PackageRoot {
     /// @brief Returns the package root of the given Flint file path
     ///
     /// @param `file_path` The path to the `.ft` file currently being looked at
-    /// @return `std::optional<PackageRoot *>` A pointer to the package root if one was found for this file, nullopt if not found
-    static std::optional<PackageRoot *> get_from_path(const std::filesystem::path &file_path) {
-        // First check if there exists a `<project_root>/flint/.pkg` directory. If it does not exist we always are at the "main" root
-        const std::filesystem::path cwd = std::filesystem::current_path();
-        const std::filesystem::path pkg_path = cwd / "flint" / ".pkg";
-        if (!std::filesystem::exists(pkg_path)) {
-            if (roots.empty()) {
-                return std::nullopt;
-            } else {
-                return roots.front().get();
+    /// @return `std::optional<Root *>` A pointer to the package root if one was found for this file, nullopt if not found
+    static std::optional<Root *> get_from_path(const std::filesystem::path &file_path) {
+        std::optional<Root *> best_root = std::nullopt;
+        size_t best_length = 0;
+        for (const auto &root_ptr : roots) {
+            if (std::holds_alternative<ExtDep>(*root_ptr)) {
+                // Only Flint dependencies are meant to get their respective root as the `file_path` is explicitely meant to be a Flint file
+                continue;
             }
-        }
+            const FlintDep &dep = std::get<FlintDep>(*root_ptr);
+            if (!IO::is_parent_of(dep.root, file_path)) {
+                continue;
+            }
 
-        // Check if we are inside the `<project_root>/flint/.pkg` directory. If we are not within that directory it means that we are not
-        // looking at a file from any dependency but at the main file / main project instead. So, we just return the main PackageRoot, if it
-        // exists
-        if (!IO::is_parent_of(pkg_path, file_path)) {
-            if (roots.empty()) {
-                return std::nullopt;
-            } else {
-                return roots.front().get();
+            std::error_code ec;
+            const std::filesystem::path canonical_root = std::filesystem::weakly_canonical(dep.root, ec);
+            if (ec) {
+                continue;
             }
-        }
 
-        // Find the correct package root and return it
-        ASSERT(!roots.empty());
-        for (auto it = roots.begin() + 1; it != roots.end(); ++it) {
-            if (IO::is_parent_of((*it)->root, file_path)) {
-                return (*it).get();
+            const size_t root_length = canonical_root.string().size();
+            if (!best_root.has_value() || root_length > best_length) {
+                best_root = root_ptr.get();
+                best_length = root_length;
             }
         }
-        return std::nullopt;
+        return best_root;
     }
 
     /// @function `get_lib_file`
@@ -99,23 +125,36 @@ struct PackageRoot {
     /// @return `std::optional<std::filesystem::path>` The path to the 'lib' file defined in the 'flint.toml' file associated with the
     ///                                                'file_path' Flint file, nullopt of anything failed
     static std::optional<std::filesystem::path> get_lib_file(const std::filesystem::path &file_path, const std::string &dep_name) {
-        const std::optional<PackageRoot *> root = get_from_path(file_path);
+        const std::optional<Root *> root = get_from_path(file_path);
         if (!root.has_value()) {
             // Dependency 'dep_name' cannot be resolved because the package the file is contained in does not have a 'flint.toml' file
             // defined for it
             THROW_BASIC_ERR(ERR_PARSING);
             return std::nullopt;
         }
-        for (const auto &[_dep_name, dep_pkg] : root.value()->deps) {
+        ASSERT(std::holds_alternative<FlintDep>(*root.value()));
+        for (const auto &[_dep_name, dep_pkg] : std::get<FlintDep>(*root.value()).deps) {
             if (_dep_name != dep_name) {
                 continue;
             }
-            if (!dep_pkg->lib_file.has_value()) {
-                // Cannot import dependency which does not define a 'lib' file
-                THROW_BASIC_ERR(ERR_PARSING);
-                return std::nullopt;
+            if (std::holds_alternative<FlintDep>(*dep_pkg)) {
+                const FlintDep &dep = std::get<FlintDep>(*dep_pkg);
+                if (!dep.lib_file.has_value()) {
+                    // Cannot import dependency which does not define a 'lib' file
+                    THROW_BASIC_ERR(ERR_PARSING);
+                    return std::nullopt;
+                }
+                return dep.lib_file.value();
+            } else {
+                const ExtDep &dep = std::get<ExtDep>(*dep_pkg);
+                if (!std::filesystem::is_regular_file(dep.gen)) {
+                    // The file should have been auto-generated by now... or should it? Maybe we need to send the auto-generation request
+                    // here, we will see...
+                    THROW_BASIC_ERR(ERR_PARSING);
+                    return std::nullopt;
+                }
+                return dep.gen;
             }
-            return dep_pkg->lib_file.value();
         }
         // Dependency 'dep_name' not found in 'flint.toml' file of the package
         THROW_BASIC_ERR(ERR_PARSING);
@@ -123,8 +162,8 @@ struct PackageRoot {
     }
 
   private:
-    static std::optional<PackageRoot> parse_toml(const std::filesystem::path &path) {
-        if (!std::filesystem::exists(path)) {
+    static std::optional<FlintDep> parse_toml(const std::filesystem::path &path) {
+        if (!std::filesystem::is_regular_file(path)) {
             std::cerr << "Error: Unable to find file: " << path.string() << std::endl;
             return std::nullopt;
         }
@@ -148,7 +187,7 @@ struct PackageRoot {
             return std::nullopt;
         }
 
-        PackageRoot package = {
+        FlintDep package = {
             .root = path.parent_path(),
             .deps = {},
             .lib_file = std::nullopt,
@@ -189,39 +228,77 @@ struct PackageRoot {
                 return std::nullopt;
             }
 
+            std::string kind = "";
+            std::optional<std::variant<std::string, std::filesystem::path>> sha256_or_path = std::nullopt;
             for (size_t j = 0; j < static_cast<size_t>(fields->size); j++) {
                 const std::string field_name(fields->key[j]);
                 const toml_datum_t *field_value = &fields->value[j];
 
                 if (field_name == "kind") {
                     ASSERT(field_value->type == TOML_STRING);
-                    const std::string kind = std::string(field_value->u.str.ptr, field_value->u.str.len);
-                    if (kind != "flint") {
-                        THROW_BASIC_ERR(ERR_NOT_IMPLEMENTED_YET);
-                        return std::nullopt;
-                    }
+                    ASSERT(kind == "");
+                    kind = std::string(field_value->u.str.ptr, field_value->u.str.len);
                 } else if (field_name == "sha256") {
+                    ASSERT(!sha256_or_path.has_value());
                     ASSERT(field_value->type == TOML_STRING);
-                    const std::string sha256 = std::string(field_value->u.str.ptr, field_value->u.str.len);
-                    ASSERT(sha256.size() == 64);
-                    const std::filesystem::path dep_root_dir = std::filesystem::current_path() / "flint" / ".pkg" / sha256;
-                    if (!std::filesystem::exists(dep_root_dir)) {
-                        std::cerr << "Error: Dependency '" << name << "' defined in '" << path.string() << "' not found.\n";
-                        std::cerr << "       Have you executed 'flint fetch' yet?" << std::endl;
-                        return std::nullopt;
-                    }
-                    const std::filesystem::path dep_toml_dir = dep_root_dir / "flint.toml";
-                    if (!std::filesystem::exists(dep_toml_dir)) {
-                        break;
-                    }
-
-                    const std::optional<PackageRoot> dep = parse_toml(dep_toml_dir);
-                    if (!dep.has_value()) {
-                        return std::nullopt;
-                    }
-                    roots.emplace_back(std::make_unique<PackageRoot>(std::move(dep.value())));
-                    package.deps.emplace(name, roots.back().get());
+                    sha256_or_path = std::string(field_value->u.str.ptr, field_value->u.str.len);
+                } else if (field_name == "path") {
+                    ASSERT(!sha256_or_path.has_value());
+                    ASSERT(field_value->type == TOML_STRING);
+                    sha256_or_path = std::filesystem::current_path() / std::string(field_value->u.str.ptr, field_value->u.str.len);
                 }
+            }
+            if (!sha256_or_path.has_value()) {
+                // Missing sha256 or path field respectively
+                THROW_BASIC_ERR(ERR_PARSING);
+                return std::nullopt;
+            }
+            std::filesystem::path dep_root_dir;
+            if (std::holds_alternative<std::string>(sha256_or_path.value())) {
+                const std::string sha256 = std::get<std::string>(sha256_or_path.value());
+                ASSERT(sha256.size() == 64);
+                dep_root_dir = std::filesystem::current_path() / "flint" / ".pkg" / sha256;
+                if (!std::filesystem::is_directory(dep_root_dir)) {
+                    std::cerr << "Error: Dependency '" << name << "' defined in '" << path.string() << "' not found.\n";
+                    std::cerr << "       Have you executed 'flint fetch' yet?" << std::endl;
+                    return std::nullopt;
+                }
+            } else {
+                dep_root_dir = std::get<std::filesystem::path>(sha256_or_path.value());
+                if (!std::filesystem::is_directory(dep_root_dir)) {
+                    std::cerr << "Error: Path '" << dep_root_dir.string() << "' defined in '" << path.string() << "' not found"
+                              << std::endl;
+                    return std::nullopt;
+                }
+            }
+
+            if (kind == "flint") {
+                const std::filesystem::path dep_toml_dir = dep_root_dir / "flint.toml";
+                if (!std::filesystem::is_regular_file(dep_toml_dir)) {
+                    std::cerr << "Error: Dependency '" << name << "' of kind 'flint' does not contain a 'flint.toml' file" << std::endl;
+                    return std::nullopt;
+                }
+                const std::optional<FlintDep> dep = parse_toml(dep_toml_dir);
+                if (!dep.has_value()) {
+                    return std::nullopt;
+                }
+                roots.emplace_back(std::make_unique<Root>(std::move(dep.value())));
+                package.deps.emplace(name, roots.back().get());
+            } else {
+                const std::filesystem::path dep_config_path = std::filesystem::current_path() / "flint" / "ext" / (name + ".toml");
+                if (!std::filesystem::is_regular_file(dep_config_path)) {
+                    std::cerr << "Error: Dependency '" << name << "' of kind '" << kind << "' is missing its configuration file at '"
+                              << dep_config_path.string() << "'" << std::endl;
+                    return std::nullopt;
+                }
+                const ExtDep dep = {
+                    .kind = kind,
+                    .root = dep_root_dir,
+                    .config = dep_config_path,
+                    .gen = std::filesystem::current_path() / "flint" / ".gen" / (name + ".ft"),
+                };
+                roots.emplace_back(std::make_unique<Root>(std::move(dep)));
+                package.deps.emplace(name, roots.back().get());
             }
         }
         return package;

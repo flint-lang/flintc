@@ -173,7 +173,7 @@ bool Resolver::process_dependency_file(                                  //
                 // behind the rest of the chain are reached through that import's own dependencies.
                 continue;
             }
-            const auto &lib = PackageRoot::get_lib_file(dep_hash.get_namespace()->file_path, lib_dep.front());
+            const auto &lib = Package::get_lib_file(dep_hash.get_namespace()->file_path, lib_dep.front());
             if (!lib.has_value()) {
                 return false;
             }
