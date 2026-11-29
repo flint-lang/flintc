@@ -33,12 +33,28 @@
         "type": "github"
       }
     },
+    "nixpkgs-unstable": {
+      "locked": {
+        "lastModified": 1795897506,
+        "narHash": "sha256-8omOVUM/+vAkYC4l6/ahB3tEN8S4+nAvGnVrnP8Dw+Q=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "9de57ddbd4f8f6001f08020a2db0187e2e499888",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixpkgs-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
     "root": {
       "inputs": {
         "fipSrc": "fipSrc",
         "nixpkgs": "nixpkgs",
-        "tomlc17Src": "tomlc17Src",
-        "zigpkgs": "zigpkgs"
+        "nixpkgs-unstable": "nixpkgs-unstable",
+        "tomlc17Src": "tomlc17Src"
       }
     },
     "tomlc17Src": {
@@ -55,22 +71,6 @@
         "owner": "cktan",
         "ref": "R250712",
         "repo": "tomlc17",
-        "type": "github"
-      }
-    },
-    "zigpkgs": {
-      "locked": {
-        "lastModified": 1793977579,
-        "narHash": "sha256-WrSODdZFVIs/Hh2NzC0bY+ROByi0bATg8WfePX8dPj8=",
-        "owner": "NixOS",
-        "repo": "nixpkgs",
-        "rev": "4fe25e12eb9f4c744966dd3de5a05246cf098601",
-        "type": "github"
-      },
-      "original": {
-        "owner": "NixOS",
-        "ref": "nixpkgs-unstable",
-        "repo": "nixpkgs",
         "type": "github"
       }
     }

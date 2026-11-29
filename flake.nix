@@ -3,9 +3,7 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-
-    # Zig 0.17
-    zigpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+    nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
 
     # Flint Interop Protocol 0.4.1
     fipSrc = {
@@ -24,7 +22,7 @@
     {
       self,
       nixpkgs,
-      zigpkgs,
+      nixpkgs-unstable,
       fipSrc,
       tomlc17Src,
     }:
@@ -33,7 +31,7 @@
       system = "x86_64-linux";
 
       pkgs = import nixpkgs { inherit system; };
-      zigPkgs = import zigpkgs { inherit system; };
+      unstablePkgs = import nixpkgs-unstable { inherit system; };
 
       commitHash =
         if self ? shortRev then
@@ -50,7 +48,7 @@
       }";
 
       flintc = pkgs.callPackage ./package.nix {
-        zig = zigPkgs.zig_0_17;
+        zig = unstablePkgs.zig_0_17;
 
         inherit
           fipSrc
@@ -81,6 +79,27 @@
       devShell = pkgs.mkShell {
         # Reuse the package's nativeBuildInputs and buildInputs.
         inputsFrom = [ flintc ];
+
+        # Use the dynamic linker from THIS nixpkgs instance
+        NIX_LD = unstablePkgs.stdenv.cc.bintools.dynamicLinker;
+
+        # Use libraries from THIS nixpkgs instance
+        NIX_LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath [
+          unstablePkgs.glibc
+          unstablePkgs.stdenv.cc.cc.lib
+          unstablePkgs.raylib
+
+          pkgs.stdenv.cc.cc.lib
+          pkgs.zlib
+          pkgs.llvm_22.lib
+          pkgs.lld_22.lib
+        ];
+
+        buildInputs = [
+          # Needed for the raylib test examples + regression tests (stable is raylib 5.5)
+          unstablePkgs.raylib
+          pkgs.glibc
+        ];
 
         # These outputs are also needed by Flint's generated linker.
         packages = with pkgs; [
@@ -113,15 +132,6 @@
           flintc-debug() {
             "$FLINTC_ROOT/zig-out/bin/flintc-debug" "$@"
           }
-
-          export LD_LIBRARY_PATH="${
-            pkgs.lib.makeLibraryPath [
-              pkgs.stdenv.cc.cc.lib
-              pkgs.zlib
-              pkgs.llvm_22.lib
-              pkgs.lld_22.lib
-            ]
-          }''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
           zb() {
             command zig build \
