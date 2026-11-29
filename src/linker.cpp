@@ -64,6 +64,7 @@ bool Linker::link(                                       //
             args.push_back("--sysroot=" + std::filesystem::absolute(target_path).string());
             args.push_back("-L" + target_path.string());
             args.push_back("-L" + cache_path.string());
+            append_nix_library_search_paths(args);
 
             if (is_static) {
                 args.push_back("--static");
@@ -315,4 +316,20 @@ bool Linker::create_static_library(const std::vector<std::filesystem::path> &obj
     }
 
     return true;
+}
+
+void Linker::append_nix_library_search_paths(std::vector<std::string> &args) {
+    const char *env = std::getenv("NIX_LDFLAGS");
+    if (env == nullptr || *env == '\0') {
+        return;
+    }
+
+    std::istringstream stream(env);
+    std::string token;
+    while (stream >> token) {
+        if (!token.starts_with("-L")) {
+            continue;
+        }
+        args.push_back(token);
+    }
 }

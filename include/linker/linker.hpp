@@ -153,4 +153,11 @@ class Linker {
         const std::vector<std::string> &flags,               //
         const bool is_static                                 //
     );
+
+    /// @function `append_nix_library_search_paths`
+    /// @brief Appends the paths from `NIX_LDFLAGS` to the arguments. This is needed so that built Flint binaries can detect system
+    /// libraries like `raylib` on a NixOS-based system
+    ///
+    /// @param `args` The arg list to append the `-L<path>` search paths to
+    static void append_nix_library_search_paths(std::vector<std::string> &args);
 };
