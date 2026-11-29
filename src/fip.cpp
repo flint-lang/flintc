@@ -234,6 +234,7 @@ bool FIP::init() {
         fip_free_msg(&master_state.responses[i]);
     }
     master_state.response_count = 0;
+    Type::init_types();
 
     // Generate all bindings files up front so that `use <dep>` can be resolved during parsing
     for (const DependencySlave &slave : dependency_slaves) {
