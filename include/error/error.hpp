@@ -104,13 +104,6 @@
 #include "error_types/parsing/expressions/err_expr_tuple_access_oob.hpp"                            // IWYU pragma: keep
 #include "error_types/parsing/expressions/err_expr_unary_op_missing_expr.hpp"                       // IWYU pragma: keep
 
-#include "error_types/parsing/fip/err_ambiguous_module_tag.hpp"   // IWYU pragma: keep
-#include "error_types/parsing/fip/err_extern_fn_not_found.hpp"    // IWYU pragma: keep
-#include "error_types/parsing/fip/err_extern_without_fip.hpp"     // IWYU pragma: keep
-#include "error_types/parsing/fip/err_no_fip_directory_found.hpp" // IWYU pragma: keep
-#include "error_types/parsing/fip/err_unknown_module_tag.hpp"     // IWYU pragma: keep
-#include "error_types/parsing/fip/err_use_without_fip.hpp"        // IWYU pragma: keep
-
 #include "error_types/parsing/scopes/err_missing_body.hpp"      // IWYU pragma: keep
 #include "error_types/parsing/scopes/err_missing_colon.hpp"     // IWYU pragma: keep
 #include "error_types/parsing/scopes/err_missing_semicolon.hpp" // IWYU pragma: keep

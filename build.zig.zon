@@ -10,18 +10,24 @@
             .lazy = true,
         },
         .fip = .{
-            .url = "git+https://github.com/flint-lang/fip#6d62ec61d6c370da8b031e4897160d88d5ba610c",
-            .hash = "fip-0.4.1-jXH3OYvoAgBrgRm86hZX993Vk1z3wkNuWahqHniTdkeL",
+            .url = "git+https://github.com/flint-lang/fip.git#ca9d6a5258f3957b1b7a9b3521719b437301c530",
+            .hash = "fip-0.4.1-jXH3OZaGAgA_c8lwvhkleeWKwY9cMaFxmDgESK5Vqm-O",
             .lazy = true,
+        },
+        .tomlc17 = .{
+            .url = "https://github.com/cktan/tomlc17/archive/refs/tags/R250712.tar.gz",
+            .hash = "N-V-__8AAFeHAgBabNQUR0r3Nw2q1AtSvpwQVLt8ihh50mYO",
         },
     },
     .paths = .{
         "build.zig",
         "build.zig.zon",
+        "build/fip.zig",
         "build/flint-parser.zig",
         "build/flintc.zig",
         "build/fls.zig",
         "build/llvm.zig",
+        "build/toml.zig",
         "src",
     },
 }

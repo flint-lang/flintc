@@ -8,10 +8,11 @@ fip_log_level_e LOG_LEVEL = FIP_ERROR;
 #endif
 fip_master_state_t master_state;
 
+#include "assert.hpp"
 #include "error/error.hpp"
 #include "globals.hpp"
-#include "io.hpp"
-#include "parser/ast/definitions/import_node.hpp"
+#include "lexer/lexer_utils.hpp"
+#include "package.hpp"
 #include "parser/type/data_type.hpp"
 #include "parser/type/enum_type.hpp"
 #include "parser/type/opaque_type.hpp"
@@ -19,11 +20,20 @@ fip_master_state_t master_state;
 #include "parser/type/primitive_type.hpp"
 #include "parser/type/vector_type.hpp"
 #include "profiler.hpp"
-#include "single_executor_guard.hpp"
 
+#include <algorithm>
+#include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
-#include <mutex>
+#include <sstream>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+#ifndef _WIN32
+#include <time.h>
+#endif
 
 /// @var `generated_types`
 /// @brief A small map used to map all the types which have been generated up until now. This is needed for function parameters or type
@@ -37,8 +47,7 @@ constexpr size_t MAX_CONVERSION_DEPTH = 256;
 
 /// @var `conversion_stack`
 /// @brief Ancestor stack for cycle detection in `FIP::convert_type`: holds the `DataNode`s of all data definitions currently being
-///        expanded, so self-references can be turned into `FIP_TYPE_RECURSIVE` markers instead of recursing infinitely. Only ever touched
-///        while the FIP mutex is held, as `convert_type` is only called from serialized contexts
+///        expanded, so self-references can be turned into `FIP_TYPE_RECURSIVE` markers instead of recursing infinitely.
 static const DataNode *conversion_stack[MAX_CONVERSION_DEPTH];
 
 /// @var `conversion_depth`
@@ -59,8 +68,18 @@ struct ConversionFrame {
     ConversionFrame &operator=(const ConversionFrame &) = delete;
 };
 
+/// @struct `DependencySlave`
+/// @brief Associates one declared extern dependency with the slave which owns it
+struct DependencySlave {
+    const Package::ExtDep *dep;
+    uint32_t id;
+};
+
+static std::vector<DependencySlave> dependency_slaves;
+static fip_build_results_t build_results = {};
+
 // Helper: Split string by delimiter (':' on Unix, ';' on Windows)
-std::vector<std::string> split_path(const std::string &path, const char delimiter) {
+static std::vector<std::string> split_path(const std::string &path, const char delimiter) {
     std::vector<std::string> parts;
     auto start = path.begin();
     auto it = path.begin();
@@ -76,7 +95,7 @@ std::vector<std::string> split_path(const std::string &path, const char delimite
     return parts;
 }
 
-std::optional<std::filesystem::path> get_full_path_of_module(const std::string &command) {
+static std::optional<std::filesystem::path> get_full_path_of_module(const std::string &command) {
     const char *path_env = std::getenv("PATH");
     if (!path_env) {
         return std::nullopt;
@@ -107,30 +126,25 @@ std::optional<std::filesystem::path> get_full_path_of_module(const std::string &
     return std::nullopt;
 }
 
-std::optional<std::filesystem::path> FIP::get_fip_path() {
-    // The fip path can be found be going through the main file's directories up further and further until we reach the current working
-    // directory. The first directory up from the `main_file_path` which contains a `.fip` directory will be the fip path (including the
-    // `.fip` directory of course)
-    const std::filesystem::path cwd = std::filesystem::current_path();
-    std::filesystem::path dir_to_search = std::filesystem::is_directory(main_file_path) ? main_file_path : main_file_path.parent_path();
-    while (dir_to_search != cwd.parent_path()) {
-        if (std::filesystem::exists(dir_to_search / ".fip")) {
-            return dir_to_search / ".fip";
+/// @function `collect_ext_deps`
+/// @brief Collects every extern dependency reachable from the package tree, deduplicated by `ExtDep` pointer
+static void collect_ext_deps(const Package::Root *root, std::vector<const Package::ExtDep *> &deps) {
+    if (std::holds_alternative<Package::ExtDep>(*root)) {
+        return;
+    }
+    for (const auto &[_name, dep_root] : std::get<Package::FlintDep>(*root).deps) {
+        if (std::holds_alternative<Package::ExtDep>(*dep_root)) {
+            const Package::ExtDep *const ext_dep = &std::get<Package::ExtDep>(*dep_root);
+            if (std::find(deps.begin(), deps.end(), ext_dep) == deps.end()) {
+                deps.emplace_back(ext_dep);
+            }
         } else {
-            dir_to_search = dir_to_search.parent_path();
+            collect_ext_deps(dep_root, deps);
         }
     }
-    return std::nullopt;
 }
 
-bool FIP::init(                //
-    const Hash &file_hash,     //
-    const unsigned int line,   //
-    const unsigned int column, //
-    const unsigned int length  //
-) {
-    ASSERT_ST;
-    PROFILE_SCOPE("FIP init");
+bool FIP::init() {
     if (!FIP_ENABLED) {
         return true;
     }
@@ -139,115 +153,147 @@ bool FIP::init(                //
         UNREACHABLE();
         return false;
     }
-    is_active = true;
+    PROFILE_SCOPE("FIP init");
+    std::lock_guard<std::mutex> lock(mutex);
 
-    // Parse the config file (fip.toml)
-    const std::optional<std::filesystem::path> fip_path = get_fip_path();
-    if (!fip_path.has_value()) {
-        is_active = false;
-        THROW_ERR(ErrNoFipDirectoryFound, ERR_PARSING, file_hash, line, column, length);
-        return false;
+    std::vector<const Package::ExtDep *> deps;
+    for (const auto &root : Package::roots) {
+        collect_ext_deps(root.get(), deps);
     }
-    const std::string fip_config_path_string = (fip_path.value() / "config" / "fip.toml").string();
-    fip_master_config_t config_file = fip_master_load_config(fip_config_path_string.data());
-    bool needs_shutdown = true;
-    if (config_file.ok) {
-        // Next we check whether there are any active modules in the config file, if there are not then we can shut down
-        if (config_file.enabled_count > 0) {
-            // Now we check if all of the enabled modules even exist in the PATH. If an enabled module does not  exist then we report it and
-            // shut down too. If all exist, however, we stay active
-            needs_shutdown = false;
-            for (uint8_t i = 0; i < config_file.enabled_count; i++) {
-                std::string module = std::string(config_file.enabled_modules[i]);
-#ifdef _WIN32
-                module += ".exe";
-#endif
-                if (!get_full_path_of_module(module).has_value()) {
-                    needs_shutdown = true;
-                    break;
-                }
-            }
-        }
-    }
-    if (needs_shutdown) {
-        // If there is no fip.toml file or it is faulty we just do not start FIP at all and just continue with compilation. If a symbol
-        // resolve request is done later because there are external symbols a custom error will be thrown for that case, but it's not a
-        // mistake in of itself to not have a fip.toml config file at all
-        is_active = false;
+    if (deps.empty()) {
+        // No extern dependencies declared, so there is nothing to spawn
         return true;
     }
 
-    // Start all enabled interop modules
-    for (uint8_t i = 0; i < config_file.enabled_count; i++) {
-        const char *mod = config_file.enabled_modules[i];
-        fip_print(0, FIP_INFO, "Starting the %s module...", mod);
-        const std::filesystem::path module_path = get_full_path_of_module(std::string(mod)).value();
-        fip_spawn_interop_module(&modules, fip_path.value().parent_path().string().data(), module_path.string().data());
+    modules = {};
+    dependency_slaves.clear();
+    dependency_slaves.reserve(deps.size());
+    for (const Package::ExtDep *dep : deps) {
+        std::string module_name = dep->kind;
+#ifdef _WIN32
+        module_name += ".exe";
+#endif
+        const std::optional<std::filesystem::path> module_path = get_full_path_of_module(module_name);
+        if (!module_path.has_value()) {
+            fip_print(MASTER_ID, FIP_ERROR, "Interop module '%s' for extern dependency not found in PATH", module_name.c_str());
+            THROW_BASIC_ERR(ERR_PARSING);
+            return false;
+        }
+
+        std::string module_str = module_path->string();
+        std::string dep_root_str = std::filesystem::absolute(dep->root).string();
+        std::string config_str = std::filesystem::absolute(dep->config).string();
+        uint32_t id = 0;
+        if (!fip_spawn_interop_module(&modules, module_str.data(), dep_root_str.data(), config_str.data(), &id)) {
+            fip_print(MASTER_ID, FIP_ERROR, "Failed to spawn interop module '%s'", module_name.c_str());
+            THROW_BASIC_ERR(ERR_PARSING);
+            return false;
+        }
+        dependency_slaves.push_back({dep, id});
     }
 
-    // Initialize the master
     if (!fip_master_init(&modules)) {
-        fip_print(0, FIP_ERROR, "Failed to initialize master, exiting");
-        abort();
+        fip_print(MASTER_ID, FIP_ERROR, "Failed to initialize FIP master");
+        THROW_BASIC_ERR(ERR_PARSING);
+        return false;
     }
 
-    // Give the Interop Modules time to connect
-    fip_print(0, FIP_INFO, "Waiting for interop modules to connect...");
-    // Wait for all connect messages from the IMs
-    fip_print(0, FIP_INFO, "Waiting for all connect requests...");
-    fip_master_await_responses(master_state.responses, &master_state.response_count, FIP_MSG_CONNECT_REQUEST);
-
-    // Check if each interop module has the correct version
-    for (uint8_t i = 0; i < master_state.response_count; i++) {
-        const fip_msg_t *response = &master_state.responses[i];
-        const fip_msg_connect_request_t *req = &response->u.con_req;
+    uint32_t response_count = 0;
+    const uint8_t wrong_count = fip_master_await_responses(master_state.responses, &response_count, FIP_MSG_CONNECT_REQUEST);
+    if (wrong_count > 0 || response_count != dependency_slaves.size()) {
+        fip_print(MASTER_ID, FIP_ERROR, "Failed to receive connect requests from all extern dependencies");
+        for (uint32_t i = 0; i < response_count; i++) {
+            fip_free_msg(&master_state.responses[i]);
+        }
+        master_state.response_count = 0;
+        THROW_BASIC_ERR(ERR_PARSING);
+        return false;
+    }
+    for (uint32_t i = 0; i < response_count; i++) {
+        const fip_msg_t *const response = &master_state.responses[i];
         ASSERT(response->tag == FIP_MSG_CONNECT_REQUEST);
-        if (req->version.major != FIP_MAJOR    //
-            || req->version.minor != FIP_MINOR //
-            || req->version.patch != FIP_PATCH //
+        const fip_msg_connect_request_t *const request = &response->u.con_req;
+        if (request->version.major != FIP_MAJOR    //
+            || request->version.minor != FIP_MINOR //
+            || request->version.patch != FIP_PATCH //
+            || !request->setup_ok                  //
         ) {
-            fip_print(0, FIP_ERROR, "Version mismatch with module '%s'", response->u.con_req.module_name);
-            fip_print(                                                                                      //
-                0, FIP_ERROR, "  Expected 'v%d.%d.%d' but got 'v%d.%d.%d'",                                 //
-                FIP_MAJOR, FIP_MINOR, FIP_PATCH, req->version.major, req->version.minor, req->version.patch //
+            fip_print(                                                                                                //
+                MASTER_ID, FIP_ERROR, "Extern dependency slave '%s' has an incompatible FIP version or failed setup", //
+                request->module_name                                                                                  //
             );
-            return false;
-        }
-        if (!req->setup_ok) {
-            fip_print(0, FIP_ERROR, "Module '%s' failed it's setup", req->module_name);
+            for (uint32_t j = 0; j < response_count; j++) {
+                fip_free_msg(&master_state.responses[j]);
+            }
+            master_state.response_count = 0;
+            THROW_BASIC_ERR(ERR_PARSING);
             return false;
         }
     }
+    for (uint32_t i = 0; i < response_count; i++) {
+        fip_free_msg(&master_state.responses[i]);
+    }
+    master_state.response_count = 0;
+
+    // Generate all bindings files up front so that `use <dep>` can be resolved during parsing
+    for (const DependencySlave &slave : dependency_slaves) {
+        fip_msg_t request{};
+        request.tag = FIP_MSG_BINDINGS_REQUEST;
+        fip_bindings_result_t result{};
+        if (!fip_master_bindings_request(&request, slave.id, &result)) {
+            if (result.list != nullptr) {
+                fip_free_sig_list(result.list);
+                free(result.list);
+            }
+            THROW_BASIC_ERR(ERR_PARSING);
+            return false;
+        }
+
+        std::error_code ec;
+        std::filesystem::create_directories(slave.dep->gen.parent_path(), ec);
+        // Write in binary mode so `\n` is not translated to `\r\n` on Windows
+        std::ofstream file(slave.dep->gen, std::ios::binary);
+        const bool ok = file.is_open() && generate_bindings_file(result.list, file);
+        file.close();
+        fip_free_sig_list(result.list);
+        free(result.list);
+        if (!ok) {
+            THROW_BASIC_ERR(ERR_PARSING);
+            return false;
+        }
+    }
+
+    is_active = true;
     return true;
 }
 
 void FIP::shutdown() {
-    if (!is_active) {
-        // Shutting down when not being active is actually fine, since the FIP could already be shut down as it never ran in the first place
-        // (for example when no fip.toml was provided or when no extern definitions were found)
+    if (!is_active && modules.active_count == 0) {
         return;
     }
     PROFILE_SCOPE("FIP shutdown");
-    fip_free_msg(&message);
-    message.tag = FIP_MSG_KILL;
-    message.u.kill.reason = FIP_KILL_FINISH;
-#ifndef _WIN32
-    auto sleep_100ms = timespec{.tv_sec = 0, .tv_nsec = 100000000};
-    nanosleep(&sleep_100ms, NULL);
-#endif
-    fip_master_broadcast_message(&message);
+    std::lock_guard<std::mutex> lock(mutex);
 
-    // Clean up
+    if (modules.active_count > 0) {
+        fip_msg_t message{};
+        message.tag = FIP_MSG_KILL;
+        message.u.kill.reason = FIP_KILL_FINISH;
+        fip_master_broadcast_message(&message);
 #ifndef _WIN32
-    nanosleep(&sleep_100ms, NULL);
+        const timespec sleep_100ms = {.tv_sec = 0, .tv_nsec = 100000000};
+        nanosleep(&sleep_100ms, NULL);
 #endif
-    fip_master_cleanup();
-    fip_terminate_all_slaves(&modules); // Fallback cleanup
+        fip_master_cleanup();
+        fip_terminate_all_slaves(&modules);
+        modules = {};
+    }
+    if (build_results.count > 0) {
+        fip_free_build_results(&build_results);
+    }
+    dependency_slaves.clear();
     generated_types.clear();
-    resolved_functions.clear();
-
-    fip_print(0, FIP_INFO, "Master shutting down");
     is_active = false;
+    fip_print(MASTER_ID, FIP_INFO, "Master shutting down");
 }
 
 bool FIP::convert_type(fip_type_t *dest, const std::shared_ptr<Type> &src, const bool is_mutable) {
@@ -316,8 +362,7 @@ bool FIP::convert_type(fip_type_t *dest, const std::shared_ptr<Type> &src, const
             const DataNode *data_node = type->data_node;
 
             // If this data definition is already being expanded further up the tree then this is a self-reference: emit a
-            // `recursive(levels_back)` marker pointing at the ancestor frame instead of recursing forever. `levels_back` counts the amount
-            // of definition frames between this marker and the frame it references, with the innermost enclosing frame being one level back
+            // `recursive(levels_back)` marker pointing at the ancestor frame instead of recursing forever.
             for (size_t i = 0; i < conversion_depth; i++) {
                 if (conversion_stack[i] == data_node) {
                     const size_t levels_back = conversion_depth - i;
@@ -424,178 +469,7 @@ bool FIP::convert_type(fip_type_t *dest, const std::shared_ptr<Type> &src, const
     return true;
 }
 
-bool FIP::resolve_function(FunctionNode *function) {
-    PROFILE_CUMULATIVE("FIP::resolve_function");
-    PROFILE_SCOPE("FIP resolve '" + function->name + "'");
-    if (!FIP_ENABLED) {
-        return true;
-    }
-    if (function->contains_annotation(AnnotationKind::FIP_DISABLE)) {
-        return true;
-    }
-    // FIP communicates via a single stdin/stdout channel, so all operations must be serialized.
-    // This single lock replaces both the old init_mutex (init race) and resolve_mutex (message interleaving).
-    std::lock_guard<std::mutex> lock(mutex);
-    if (!is_active) {
-        if (!init(function->file_hash, function->line, function->column, function->length)) {
-            return false;
-        }
-        if (!is_active) {
-            THROW_ERR(ErrExternWithoutFip, ERR_PARSING, function->file_hash, function->line, function->column, function->length);
-            return false;
-        }
-    }
-    // Don't resolve functions which are defined inside the `.fip` path, as all files in there are generated by the compiler by fip and they
-    // are generated from module tag requests, so all extern-defined functions inside these directories *definitely* do exist
-    if (IO::is_parent_of(get_fip_path().value(), function->file_hash.path)) {
-        return true;
-    }
-    fip_msg_t msg = fip_msg_t{};
-    msg.tag = FIP_MSG_SYMBOL_REQUEST;
-    msg.u.sym_req.sig.tag = FIP_SIG_FUNCTION;
-    fip_sig_fn_t *const fn_sig = &msg.u.sym_req.sig.u.fn;
-    strncpy(fn_sig->name, function->name.c_str(), function->name.size());
-    const std::string fn_str = function->get_signature_string(0, false, true, false, true, false);
-    fip_print(0, FIP_INFO, "Trying to resolve function: '%s'", fn_str.c_str());
-
-    std::shared_ptr<Type> ret_type;
-    if (!function->return_types.empty()) {
-        if (function->return_types.size() > 1) {
-            ret_type = std::make_shared<TupleType>(function->return_types);
-            Namespace *file_namespace = Resolver::get_namespace_from_hash(function->file_hash);
-            if (!file_namespace->add_type(ret_type)) {
-                ret_type = file_namespace->get_type_from_str(ret_type->to_string()).value();
-            }
-        } else {
-            ret_type = function->return_types.front();
-        }
-        // We *always* have only one return type, being either the value directly or a struct
-        fn_sig->rets_len = 1;
-        fn_sig->rets = static_cast<fip_type_t *>(malloc(sizeof(fip_type_t)));
-        if (!convert_type(&fn_sig->rets[0], ret_type, true)) {
-            const std::string type_str = ret_type->to_string();
-            fip_print(0, FIP_ERROR, "Type '%s' not compatible with FIP", type_str.c_str());
-            return false;
-        }
-    }
-
-    if (!function->parameters.empty()) {
-        const size_t args_len = function->parameters.size();
-        fn_sig->args_len = args_len;
-        fn_sig->args = static_cast<fip_sig_fn_arg_t *>(malloc(sizeof(fip_sig_fn_arg_t) * args_len));
-        for (size_t i = 0; i < args_len; i++) {
-            const FunctionNode::Parameter &param = function->parameters.at(i);
-            memcpy(&fn_sig->args[i].name, param.name.data(), param.name.size());
-            if (!convert_type(&fn_sig->args[i].type, param.type, param.is_mutable)) {
-                const std::string type_str = function->parameters.at(i).type->to_string();
-                fip_print(0, FIP_ERROR, "Type '%s' not compatible with FIP", type_str.c_str());
-                return false;
-            }
-        }
-    }
-
-    fip_print(0, FIP_INFO, "Checking whether the function '%s' exists", function->name.c_str());
-    fip_print_msg(&msg, 0);
-    if (!fip_master_symbol_request(&msg)) {
-        fip_print(0, FIP_ERROR, "The function '%s' could not be resolved", function->name.c_str());
-        return false;
-    }
-
-    fake_function fake_fn{};
-    fake_fn.ret_types = function->return_types;
-    for (const auto &param : function->parameters) {
-        fake_fn.arg_types.emplace_back(param.type);
-    }
-    for (uint8_t i = 0; i < master_state.response_count; i++) {
-        if (master_state.responses[i].tag == FIP_MSG_SYMBOL_RESPONSE && master_state.responses[i].u.sym_res.found) {
-            fake_fn.module_name = std::string(master_state.responses[i].u.sym_res.module_name);
-            break;
-        }
-    }
-
-    function->visibility = FunctionNode::Visibility::EXTERN;
-    function->error_types.clear();
-    fake_fn.name = function->name;
-    resolved_functions.push_back(fake_fn);
-    return true;
-}
-
-bool FIP::resolve_module_import(ImportNode *import) {
-    PROFILE_CUMULATIVE("FIP::resolve_module_import");
-    ASSERT(!std::holds_alternative<Hash>(import->path));
-    const std::vector<std::string> &import_path = std::get<std::vector<std::string>>(import->path);
-    ASSERT(import_path.size() == 2);
-    const std::string module_tag = import_path.back();
-    const std::filesystem::path module_file_path = get_fip_path().value() / "generated" / (module_tag + ".ft");
-    const Hash module_hash(module_file_path);
-    if (!FIP_ENABLED) {
-        // Auto-generation is considered to be "ok" if the file already exists
-        import->path = module_hash;
-        return std::filesystem::exists(module_file_path);
-    }
-    PROFILE_SCOPE("FIP resolve import 'Fip." + module_tag + "'");
-    // FIP communicates via a single stdin/stdout channel, so all operations must be serialized.
-    std::lock_guard<std::mutex> lock(mutex);
-    if (!is_active) {
-        if (!init(import->file_hash, import->line, import->column, import->length)) {
-            return false;
-        }
-        if (!is_active) {
-            THROW_ERR(ErrUseWithoutFip, ERR_PARSING, import->file_hash, import->line, import->column, import->length, module_tag);
-            return false;
-        }
-    }
-    import->path = module_hash;
-    // Get the signature list from the tag request
-    fip_msg_t msg{};
-    msg.tag = FIP_MSG_TAG_REQUEST;
-    memcpy(msg.u.tag_req.tag, module_tag.data(), module_tag.size());
-    fip_tag_request_result_t result = fip_master_tag_request(&msg);
-    switch (result.status) {
-        case FIP_TAG_REQUEST_STATUS_OK:
-            return generate_bindings_file(result.list, module_tag);
-        case FIP_TAG_REQUEST_STATUS_ERR_FAULTY:
-            THROW_BASIC_ERR(ERR_PARSING);
-            fip_free_sig_list(result.list);
-            return false;
-        case FIP_TAG_REQUEST_STATUS_ERR_UNKNOWN_TAG:
-            THROW_ERR(                                                                                                        //
-                ErrUnknownModuleTag, ERR_PARSING, import->file_hash, import->line, import->column, import->length, module_tag //
-            );
-            fip_free_sig_list(result.list);
-            return false;
-        case FIP_TAG_REQUEST_STATUS_ERR_AMBIGUOUS_TAG:
-            THROW_ERR(                                                                                                          //
-                ErrAmbiguousModuleTag, ERR_PARSING, import->file_hash, import->line, import->column, import->length, module_tag //
-            );
-            fip_free_sig_list(result.list);
-            return false;
-        case FIP_TAG_REQUEST_STATUS_ERR_WRITE:
-            THROW_BASIC_ERR(ERR_PARSING);
-            fip_free_sig_list(result.list);
-            return false;
-    }
-}
-
-bool FIP::generate_bindings_file(fip_sig_list_t *list, const std::string &module_tag) {
-    PROFILE_CUMULATIVE("FIP::generate_bindings_file");
-    PROFILE_SCOPE("FIP generate bindings file '" + module_tag + ".ft'");
-    if (!FIP_ENABLED) {
-        return false;
-    }
-    const std::filesystem::path fip_path = get_fip_path().value();
-    const std::filesystem::path generated_dir = fip_path / "generated";
-    if (!std::filesystem::exists(generated_dir)) {
-        std::filesystem::create_directory(generated_dir);
-    }
-    const std::filesystem::path generated_file = generated_dir / (module_tag + ".ft");
-    // Write in binary mode so `\n` is not translated to `\r\n` on Windows, which would break tests comparing the
-    // generated files against `\n`-only strings
-    std::ofstream file(generated_file, std::ios::binary);
-    if (!file.is_open()) {
-        THROW_BASIC_ERR(ERR_PARSING);
-        return false;
-    }
+bool FIP::generate_bindings_file(fip_sig_list_t *list, std::ostream &file) {
     for (size_t i = 0; i < list->count; i++) {
         switch (list->sigs[i].tag) {
             case FIP_SIG_UNKNOWN:
@@ -608,7 +482,7 @@ bool FIP::generate_bindings_file(fip_sig_list_t *list, const std::string &module
                     break;
                 }
                 std::stringstream base_stream;
-                generate_fip_type(&alias->type, base_stream, false);
+                FIP::generate_fip_type(&alias->type, base_stream, false);
                 const std::string base_type_str = base_stream.str();
                 if (base_type_str == "opaque") {
                     // Opaque aliases are emitted as named opaques
@@ -630,7 +504,7 @@ bool FIP::generate_bindings_file(fip_sig_list_t *list, const std::string &module
                     } else {
                         file << "const ";
                     }
-                    generate_fip_type(&fn->args[j].type, file, true);
+                    FIP::generate_fip_type(&fn->args[j].type, file, true);
                     if (keywords.find(fn->args[j].name) != keywords.end()) {
                         file << " _" << fn->args[j].name;
                     } else {
@@ -648,7 +522,7 @@ bool FIP::generate_bindings_file(fip_sig_list_t *list, const std::string &module
                     if (j > 0) {
                         file << ", ";
                     }
-                    generate_fip_type(&fn->rets[j], file, true);
+                    FIP::generate_fip_type(&fn->rets[j], file, true);
                 }
                 if (fn->rets_len > 1) {
                     file << ")";
@@ -659,7 +533,7 @@ bool FIP::generate_bindings_file(fip_sig_list_t *list, const std::string &module
             case FIP_SIG_DATA: {
                 fip_sig_data_t *const data = &list->sigs[i].u.data;
                 // Check if the data could be a vector-type instead, emit a type alias for that case
-                if (data->fields[0].type.tag == FIP_TYPE_PRIMITIVE) {
+                if (data->field_count > 0 && data->fields[0].type.tag == FIP_TYPE_PRIMITIVE) {
                     bool is_vector = true;
                     const fip_type_prim_e prim_type = data->fields[0].type.u.prim;
                     for (size_t j = 1; j < data->field_count; j++) {
@@ -713,16 +587,14 @@ bool FIP::generate_bindings_file(fip_sig_list_t *list, const std::string &module
                 for (size_t j = 0; j < data->field_count; j++) {
                     fip_sig_data_field_t *const field = &data->fields[j];
                     file << "\t";
-                    generate_fip_type(&field->type, file, false);
+                    FIP::generate_fip_type(&field->type, file, false);
                     if (keywords.find(field->name) != keywords.end()) {
                         file << " _" << field->name << ";\n";
                     } else {
                         file << " " << field->name << ";\n";
                     }
-                    fip_free_type(&field->type);
                 }
                 file << "\n";
-                free(data->fields);
                 generated_types[data->name] = Type::Variation::DATA;
                 break;
             }
@@ -743,7 +615,6 @@ bool FIP::generate_bindings_file(fip_sig_list_t *list, const std::string &module
                     }
                 }
                 file << "\n";
-                free(enum_t->values);
                 generated_types[enum_t->name] = Type::Variation::ENUM;
                 break;
             }
@@ -754,8 +625,6 @@ bool FIP::generate_bindings_file(fip_sig_list_t *list, const std::string &module
             }
         }
     }
-    file.close();
-    free(list);
     return true;
 }
 
@@ -806,17 +675,17 @@ void FIP::generate_fip_type(fip_type_t *type, std::ostream &file, const bool is_
             break;
         case FIP_TYPE_PTR:
             if (type->u.ptr.base_type->tag == FIP_TYPE_PTR) {
-                generate_fip_type(type->u.ptr.base_type->u.ptr.base_type, file, is_fn_type);
+                FIP::generate_fip_type(type->u.ptr.base_type->u.ptr.base_type, file, is_fn_type);
                 file << "[]";
             } else if (type->u.ptr.base_type->tag == FIP_TYPE_PRIMITIVE && type->u.ptr.base_type->u.prim == FIP_VOID) {
                 // The `void*` type resolves to `opaque` in Flint
                 file << "opaque";
             } else if (is_fn_type) {
-                generate_fip_type(type->u.ptr.base_type, file, is_fn_type);
+                FIP::generate_fip_type(type->u.ptr.base_type, file, is_fn_type);
                 file << "*";
             } else if (type->u.ptr.base_type->tag == FIP_TYPE_STRUCT) {
                 // Just emit the base type itself and nothing more
-                generate_fip_type(type->u.ptr.base_type, file, is_fn_type);
+                FIP::generate_fip_type(type->u.ptr.base_type, file, is_fn_type);
             } else {
                 file << "opaque";
             }
@@ -833,17 +702,13 @@ void FIP::generate_fip_type(fip_type_t *type, std::ostream &file, const bool is_
                 if (i > 0) {
                     file << ", ";
                 }
-                generate_fip_type(&struct_t->fields[i], file, false);
+                FIP::generate_fip_type(&struct_t->fields[i], file, false);
             }
             file << "]";
             break;
         }
         case FIP_TYPE_RECURSIVE: {
-            // `recursive` markers are only produced by the master when serializing its own types into symbol requests: they are de Bruijn
-            // back-references into the structural request tree, needed because the two sides cannot agree on names. Tag exports (the only
-            // input this function renders) always reference types by name instead, precisely so they can be turned back into source. A
-            // recursive marker here means the exporting module violated the protocol, and a de Bruijn reference has no Flint source
-            // representation to fall back to
+            // A recursive marker has no Flint source representation in a bindings file
             THROW_BASIC_ERR(ERR_PARSING);
             break;
         }
@@ -877,7 +742,7 @@ void FIP::generate_fip_type(fip_type_t *type, std::ostream &file, const bool is_
         }
         case FIP_TYPE_ARRAY: {
             const fip_type_array_t *a = &type->u.array;
-            generate_fip_type(a->base_type, file, false);
+            FIP::generate_fip_type(a->base_type, file, false);
             file << "[";
             file << std::to_string(a->size);
             file << "]";
@@ -891,58 +756,55 @@ void FIP::generate_fip_type(fip_type_t *type, std::ostream &file, const bool is_
     }
 }
 
-void FIP::send_compile_request() {
-    if (!is_active) {
-        // No need to error out, the FIP is not running so there is nothing to compile
-        return;
+bool FIP::send_build_request() {
+    if (!FIP_ENABLED || !is_active) {
+        return true;
     }
-    fip_msg_t msg{};
-    msg.tag = FIP_MSG_COMPILE_REQUEST;
-    // TODO: Change the target of the compile request
-    fip_master_broadcast_message(&msg);
+    PROFILE_SCOPE("FIP build request");
+    std::lock_guard<std::mutex> lock(mutex);
+
+    if (build_results.count > 0) {
+        fip_free_build_results(&build_results);
+    }
+
+    fip_msg_t request{};
+    request.tag = FIP_MSG_BUILD_REQUEST;
+    fip_msg_build_request_t *build_request = &request.u.build_req;
+
+    // Split `target_triple()` (e.g. "x86_64-linux-gnu") into the FIP target fields
+    const std::string triple(target_triple());
+    const size_t first_sep = triple.find('-');
+    const size_t second_sep = first_sep == std::string::npos ? std::string::npos : triple.find('-', first_sep + 1);
+    const std::string arch = triple.substr(0, first_sep);
+    const std::string sys = first_sep == std::string::npos ? "" : triple.substr(first_sep + 1, second_sep - first_sep - 1);
+    const std::string abi = second_sep == std::string::npos ? "" : triple.substr(second_sep + 1);
+    std::strncpy(build_request->target.arch, arch.data(), sizeof(build_request->target.arch) - 1);
+    std::strncpy(build_request->target.sys, sys.data(), sizeof(build_request->target.sys) - 1);
+    std::strncpy(build_request->target.abi, abi.data(), sizeof(build_request->target.abi) - 1);
+
+    if (!fip_master_build_request(&request, &build_results)) {
+        fip_free_build_results(&build_results);
+        THROW_ERR(ErrExternCompilationFailed, ERR_GENERATING);
+        return false;
+    }
+    return true;
 }
 
-std::optional<std::vector<std::array<char, 9>>> FIP::gather_objects() {
-    if (!is_active) {
-        // No error, just return an empty list
-        return std::vector<std::array<char, 9>>{};
+std::optional<FIP::BuildArtifacts> FIP::gather_build_artifacts() {
+    if (!FIP_ENABLED || !is_active) {
+        return BuildArtifacts{};
     }
-    std::vector<std::array<char, 9>> objects;
-    uint8_t wrong_msg_count = fip_master_await_responses(master_state.responses, &master_state.response_count, FIP_MSG_OBJECT_RESPONSE);
-    if (wrong_msg_count > 0) {
-        fip_print(0, FIP_WARN, "Recieved %u faulty messages", wrong_msg_count);
-        return {};
-    }
-    // Now we can go through all responses and print all the .o files we
-    // recieved
-    for (uint8_t i = 0; i < master_state.response_count; i++) {
-        const fip_msg_t *response = &master_state.responses[i];
-        ASSERT(response->tag == FIP_MSG_OBJECT_RESPONSE);
-        if (response->u.obj_res.has_obj) {
-            fip_print(0, FIP_INFO, "Object response from module: %s", response->u.obj_res.module_name);
-            fip_print(0, FIP_DEBUG, "Paths: %s", response->u.obj_res.paths);
-            char const *paths = response->u.obj_res.paths;
-            while (*paths != '\0') {
-                std::array<char, 9> obj;
-                std::copy_n(paths, 8, obj.begin());
-                obj.at(8) = '\0';
-                objects.emplace_back(obj);
-                paths += 8;
-            }
-        } else {
-            fip_print(0, FIP_INFO, "Object response carries no objects");
-            if (response->u.obj_res.compilation_failed) {
-                THROW_ERR(ErrExternCompilationFailed, ERR_GENERATING);
-                return std::nullopt;
-            }
+    std::lock_guard<std::mutex> lock(mutex);
+
+    BuildArtifacts artifacts;
+    for (uint32_t i = 0; i < build_results.count; i++) {
+        const fip_build_result_t &result = build_results.results[i];
+        for (uint32_t j = 0; j < result.artifact_count; j++) {
+            artifacts.artifacts.emplace_back(result.artifacts[j]);
+        }
+        for (uint32_t j = 0; j < result.flag_count; j++) {
+            artifacts.flags.emplace_back(result.flags[j]);
         }
     }
-    if (DEBUG_MODE) {
-        std::cout << YELLOW << "[Debug Info] Gathered FIP Objects:" << DEFAULT << std::endl;
-        for (const auto &obj : objects) {
-            std::cout << "-- " << obj.data() << "\n";
-        }
-        std::cout << std::endl;
-    }
-    return objects;
+    return artifacts;
 }

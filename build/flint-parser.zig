@@ -10,6 +10,7 @@ pub fn build(
     optimize: std.builtin.OptimizeMode,
     prev_step: *std.Build.Step,
     fip_lib: *std.Build.Step.Compile,
+    tomlc17_lib: *std.Build.Step.Compile,
     lsp_mode: bool,
     llvm_dynamic: bool,
     stdcpp_include: ?[]const u8,
@@ -43,6 +44,8 @@ pub fn build(
 
     lib.root_module.linkLibrary(fip_lib);
     lib.installLibraryHeaders(fip_lib);
+    lib.root_module.linkLibrary(tomlc17_lib);
+    lib.installLibraryHeaders(tomlc17_lib);
 
     if (llvm_dynamic) {
         const stdcpp_include_dir = stdcpp_include orelse

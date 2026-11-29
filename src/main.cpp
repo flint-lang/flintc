@@ -50,6 +50,11 @@ int main(int argc, char *argv[]) {
         Profiler::end_task("ALL");
         return 1;
     }
+    if (!FIP::init()) {
+        Profiler::end_task("ALL");
+        FIP::shutdown();
+        return 1;
+    }
     const auto &dep_graph = Parser::parse_program(clp.source_file_path, clp.test, clp.parallel, clp.libname);
     if (!dep_graph.has_value()) {
         Parser::clear_instances();
@@ -79,8 +84,13 @@ int main(int argc, char *argv[]) {
         return 0;
     }
 
-    // Send the compile request to all interop modules so they all compile their sources
-    FIP::send_compile_request();
+    // Ask all extern dependencies to build their sources for the current target
+    if (!FIP::send_build_request()) {
+        Parser::clear_instances();
+        Profiler::end_task("ALL");
+        FIP::shutdown();
+        return 1;
+    }
 
     // Generate the whole program
     auto program = Generator::generate_program_ir(clp.test ? "test" : "main", dep_graph.value(), clp.test, clp.libname);
@@ -136,22 +146,28 @@ int main(int argc, char *argv[]) {
             case Target::x86_64_linux_musl:
                 if (!clp.is_static) {
                     const std::string target_path = Parser::get_target_path().string();
-                    system_command += target_path + "/ld-musl-x86-64.so.1 --library-path " + target_path + " ";
+                    system_command = target_path + "/ld-musl-x86-64.so.1 --library-path " + target_path + " ";
                 }
                 system_command += "./" + clp.out_file_path.string();
                 break;
             case Target::x86_64_linux_gnu:
-                if (!clp.is_static) {
+                // We only use the dynamic linker from the 'target_path' if we are NOT on NixOS
+                // On NixOS, executing `./main` directly is sufficient because: NT_INTERP is /lib64/ld-linux-x86-64.so.2 -> nix-ld shim
+                // So by just executing the binary directly it all should work as intended
+                if (!clp.is_static && std::getenv("NIX_LD") == nullptr) {
                     const std::string target_path = Parser::get_target_path().string();
-                    system_command += target_path + "/ld-linux-x86-64.so.2 --library-path " + target_path + " ";
+                    system_command = target_path + "/ld-linux-x86-64.so.2 --library-path " + target_path + " ";
                 }
                 system_command += "./" + clp.out_file_path.string();
                 break;
             case Target::x86_64_windows_gnu:
                 [[fallthrough]];
             case Target::x86_64_windows_msvc:
-                system_command += ".\\" + clp.out_file_path.string() + ".exe";
+                system_command = ".\\" + clp.out_file_path.string() + ".exe";
                 break;
+        }
+        if (DEBUG_MODE) {
+            std::cout << YELLOW << "[Debug Info] Executing command '" << system_command << "'" << DEFAULT << std::endl;
         }
         return system(system_command.c_str());
     }

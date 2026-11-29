@@ -22,14 +22,15 @@
 
 #include "parser/type/type.hpp"
 
-#include <array>
 #include <filesystem>
+#include <memory>
 #include <mutex>
+#include <optional>
+#include <ostream>
 #include <string>
 #include <vector>
 
 class FunctionNode;
-class ImportNode;
 
 /// @class `FIP`
 /// @brief Class to namespace and handle all FIP-related functionality
@@ -37,65 +38,32 @@ class FIP {
   public:
     FIP() = delete;
 
-    /// @typedef `fake_fn`
-    /// @breif A small structure containing all necessary information about a function to later tell if a given function node is the same as
-    /// this function
-    /// It also contains information about in which interop module it was found
-    typedef struct {
-        std::string module_name;
-        std::string name;
-        std::vector<std::shared_ptr<Type>> ret_types;
-        std::vector<std::shared_ptr<Type>> arg_types;
-    } fake_function;
+    /// @struct `BuildArtifacts`
+    /// @brief The artifacts and linker flags reported by all extern dependencies
+    struct BuildArtifacts {
+        std::vector<std::filesystem::path> artifacts;
+        std::vector<std::string> flags;
+    };
 
     /// @var `is_active`
-    /// @brief Whether the FIP is active
+    /// @brief Whether at least one extern dependency slave is running
     static inline bool is_active = false;
 
     /// @var `mutex`
-    /// @brief Serializes all FIP operations (init, resolve_function, resolve_module_import)
-    ///
-    /// FIP communicates via a single stdin/stdout channel and is inherently single-threaded.
-    /// Without this guard, concurrent --parallel threads would:
-    ///   - Race on is_active (hitting UNREACHABLE in init())
-    ///   - Interleave messages on the single I/O channel (hitting assertion failures)
+    /// @brief Serializes all FIP operations, as the master communicates over one stdio channel per slave
     static inline std::mutex mutex;
 
     /// @var `modules`
-    /// @brief All the available modules of the FIP which contains the file descriptors of all active and spawned modules
+    /// @brief All spawned interop modules with their process IDs
     static inline fip_interop_modules_t modules;
 
-    /// @var `message`
-    /// @brief The message which will be re-used for all FIP communications
-    static inline fip_msg_t message;
-
-    /// @var `resolved_functions`
-    /// @brief A list containing all functions which have been matched by FIP
-    static inline std::vector<fake_function> resolved_functions;
-
-    /// @function `get_fip_path`
-    /// @brief Returns the path to the '.fip' directory in which all cofigurations and cache of fip is contained
-    ///
-    /// @return `std::optional<std::filesystem::path>` The path to the .fip directory, nullopt if there was no .fip dir found
-    static std::optional<std::filesystem::path> get_fip_path();
-
     /// @function `init`
-    /// @brief Initializes the FIP and does whatever needs to be done at the FIP setup stage
-    ///
-    /// @param `file_hash` The file in which FIP is being initialized (FIP is initialized on the first extern function found)
-    /// @param `line` The line the first extern function is located at
-    /// @param `column` The column of the first extern function
-    /// @param `length` The length of the first extern function
-    /// @return `bool` Whether initialization failed
-    static bool init(              //
-        const Hash &file_hash,     //
-        const unsigned int line,   //
-        const unsigned int column, //
-        const unsigned int length  //
-    );
+    /// @brief Spawns one slave per extern dependency declared in the package tree and generates each dependency's bindings file
+    /// @return `bool` Whether initialization succeeded
+    static bool init();
 
     /// @function `shutdown`
-    /// @brief Shuts down the FIP and sends the kill messages to all interop modules
+    /// @brief Sends the kill message to all slaves, cleans up the master and clears all generated state
     static void shutdown();
 
     /// @function `convert_type`
@@ -107,53 +75,31 @@ class FIP {
     /// @return `bool` Whether conversion was successful
     static bool convert_type(fip_type_t *dest, const std::shared_ptr<Type> &src, const bool is_mutable);
 
-    /// @function `resolve_function`
-    /// @brief Resolves a given function definition, changes it's internal name for code generation and returns whether the function was
-    /// even found in one of the interop modules at all
-    ///
-    /// @param `function` The function definition to resolve
-    /// @return `bool` Whether the function symbol could be resolved
-    static bool resolve_function(FunctionNode *function);
-
-    /// @function `resolve_module_import`
-    /// @brief Resolves a given module import of structure `use Fip.module` and checks if the given `module` is present in any of the
-    /// modules present in FIP. It then checks whether that module's `.ft` file in the `.fip/bindings` dir has already been generated. If it
-    /// has not been generated then the file is being generated and the `import`s path is changed from `Fip.module` to the relative path to
-    /// the `.fip/bindings/module.ft` file. This means that the `Fip.module` import also can be aliased like any other "normal" import.
-    ///
-    /// @param `import` The Fip import to resolve
-    /// @return `bool` Whether the Fip import could be resolved
-    static bool resolve_module_import(ImportNode *import);
-
     /// @function `generate_bindings_file`
     /// @brief Generates a bindings file from a list of signatures
     ///
     /// @param `list` The list of signatures from which to generate the bindings file from
-    /// @param `module_tag` The module tag from which to generate the bidings file
+    /// @param `file` The bindings file stream file to fill
     /// @return `bool` Whether the bindings file was generated successfully
     ///
     /// @note This function frees the contents of the list as it goes, so the list will be "empty" after the call
-    static bool generate_bindings_file(fip_sig_list_t *list, const std::string &module_tag);
+    static bool generate_bindings_file(fip_sig_list_t *list, std::ostream &file);
 
     /// @function `generate_fip_type`
-    /// @brief Generates the given fip type and appends it to the given file in-line without adding any new lines in it
+    /// @brief Appends the Flint source representation of a FIP type to the given stream
     ///
-    /// @param `type` The type to generate to the file
-    /// @param `file` The file to append the generated type to
-    /// @param `is_fn_type` Whether the type to resolve is contained inside a function or inside a other defintiion, for example a data type
-    /// definition
-    ///
-    /// @note This function frees the passed-in type by calling `fip_free_type`
+    /// @param `type` The type to render
+    /// @param `file` The stream to append to
+    /// @param `is_fn_type` Whether the type is contained inside a function signature
     static void generate_fip_type(fip_type_t *type, std::ostream &file, const bool is_fn_type);
 
-    /// @function `send_compile_request`
-    /// @brief Sends the compile request to all interop modules, meaning that they now can start compiling their respective source files
-    static void send_compile_request();
+    /// @function `send_build_request`
+    /// @brief Asks every extern dependency to build its sources for the current target
+    /// @return `bool` Whether every dependency built successfully
+    static bool send_build_request();
 
-    /// @function `gather_objects`
-    /// @brief Gathers all built objects of all interop modules which need to be linked to the final executable
-    ///
-    /// @return `std::optional<std::vector<std::array<char, 9>>>` The 8-byte object hashes (+ null terminator) of all objects which need to
-    /// be linked to the final executable. `std::nullopt` if one of the external compilation's failed
-    static std::optional<std::vector<std::array<char, 9>>> gather_objects();
+    /// @function `gather_build_artifacts`
+    /// @brief Returns the object paths and linker flags reported by the extern dependencies
+    /// @return `std::optional<BuildArtifacts>` The artifacts, `std::nullopt` if the build failed
+    static std::optional<BuildArtifacts> gather_build_artifacts();
 };

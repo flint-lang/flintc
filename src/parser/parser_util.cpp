@@ -149,10 +149,6 @@ bool Parser::add_next_main_node(std::vector<Line> &lines) {
                         THROW_ERR(ErrImportUnexpectedCoreModule, ERR_PARSING, file_hash, tok->line, tok->column, module_str);
                         return false;
                     }
-                } else if (import_vec.size() == 2 && import_vec.front() == "Fip") {
-                    if (!FIP::resolve_module_import(&import_node.value())) {
-                        return false;
-                    }
                 } else if (import_vec.size() > 1) {
                     // Alias chain import: the chain is resolved in `resolve_all_imports`. Delaying it keeps imports order-independent,
                     // since the first segment may be an alias declared later in the file.

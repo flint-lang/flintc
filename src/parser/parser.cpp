@@ -1560,15 +1560,7 @@ bool Parser::parse_all_open_objects(const bool parse_parallel) {
 bool Parser::parse_open_function(Parser &parser, FunctionNode *function) {
     PROFILE_SCOPE("Process Open Function '" + function->name + "'");
     if (function->visibility == FunctionNode::Visibility::EXTERN) {
-        // Check whether the FIP provides the searched for function in any of it's modules. We only print the error that the function
-        // was unable to be resolved if the FIP is active, if the FIP is not active then the problem is not that the problem has not
-        // been found but that FIP has not been able to be started / initialized properly
-        if (!FIP::resolve_function(function)) {
-            if (FIP::is_active) {
-                THROW_ERR(ErrExternFnNotFound, ERR_PARSING, function);
-            }
-            return false;
-        }
+        // Extern definitions are trusted: their implementations are provided by the extern dependency's object files
         return true;
     }
     if (DEBUG_MODE && PRINT_BODY_TOKENS) {

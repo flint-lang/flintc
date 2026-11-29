@@ -86,9 +86,7 @@ class FunctionNode : public DefinitionNode {
 
     /// @var `consumable_extern_annotations`
     /// @brief The annotations consumable by this definition node if the function is extern
-    static const inline std::unordered_set<AnnotationKind> consumable_extern_annotations = {
-        AnnotationKind::FIP_DISABLE,
-    };
+    static const inline std::unordered_set<AnnotationKind> consumable_extern_annotations = {};
 
     /// @var `consumable_annotations`
     /// @brief The annotations consumable by this definition node

@@ -8,6 +8,7 @@ const llvm = @import("build/llvm.zig");
 const flintc = @import("build/flintc.zig");
 const fls = @import("build/fls.zig");
 const fip = @import("build/fip.zig");
+const tomlc17 = @import("build/tomlc17.zig");
 
 pub fn build(b: *std.Build) !void {
     const optimize = b.standardOptimizeOption(.{});
@@ -74,13 +75,15 @@ pub fn build(b: *std.Build) !void {
     const only_build_flint_parser = b.option(bool, "only-build-flint-parser", "Build only the flintc-parser library") orelse
         false;
     if (only_build_flint_parser) {
-        const fip_lib = try fip.build(b, target, optimize, o_fip_source, o_tomlc17_source);
+        const fip_lib = try fip.build(b, target, optimize, o_fip_source);
+        const tomlc17_lib = try tomlc17.build(b, target, optimize, o_tomlc17_source);
         _ = try flint_parser.build(
             b,
             target,
             optimize,
             try makeEmptyStep(b),
             fip_lib,
+            tomlc17_lib,
             false,
             o_llvm_dynamic,
             o_stdcpp_include,
@@ -123,9 +126,10 @@ pub fn build(b: *std.Build) !void {
         const llvm_platform_dirname: []const u8 = b.fmt("llvm-{s}", .{platform_name});
         const install_dir: []const u8 = b.fmt("vendor/{s}", .{llvm_platform_dirname});
 
-        const fip_lib = try fip.build(b, tar, opt, o_fip_source, o_tomlc17_source);
-        const flint_parser_lib_flintc = try flint_parser.build(b, tar, opt, last_step, fip_lib, false, o_llvm_dynamic, o_stdcpp_include, o_glibc_include);
-        const flint_parser_lib_fls = try flint_parser.build(b, tar, opt, last_step, fip_lib, true, o_llvm_dynamic, o_stdcpp_include, o_glibc_include);
+        const fip_lib = try fip.build(b, tar, opt, o_fip_source);
+        const tomlc17_lib = try tomlc17.build(b, tar, opt, o_tomlc17_source);
+        const flint_parser_lib_flintc = try flint_parser.build(b, tar, opt, last_step, fip_lib, tomlc17_lib, false, o_llvm_dynamic, o_stdcpp_include, o_glibc_include);
+        const flint_parser_lib_fls = try flint_parser.build(b, tar, opt, last_step, fip_lib, tomlc17_lib, true, o_llvm_dynamic, o_stdcpp_include, o_glibc_include);
         const llvm_step = try llvm.build(b, &flint_parser_lib_flintc.step, tar, o_llvm_rebuild, o_llvm_jobs, platform_name, llvm_platform_dirname, install_dir, o_llvm_dynamic);
         const fls_exe = try fls.build(b, tar, opt, flint_parser_lib_fls, commit_hash, commit_date, o_llvm_dynamic, o_stdcpp_include, o_stdcpp_lib, o_glibc_include);
         const fls_install_step = &b.addInstallArtifact(fls_exe, .{}).step;

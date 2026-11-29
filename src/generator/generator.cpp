@@ -130,20 +130,21 @@ bool Generator::compile_program(              //
 
     Profiler::start_task("Linking " + obj_file + " to a binary");
     std::vector<std::filesystem::path> obj_files{obj_file};
-    std::optional<std::vector<std::array<char, 9>>> fip_objects = FIP::gather_objects();
-    if (!fip_objects.has_value()) {
+    const std::optional<FIP::BuildArtifacts> artifacts = FIP::gather_build_artifacts();
+    if (!artifacts.has_value()) {
         Profiler::end_task("Linking " + obj_file + " to a binary");
         IO::remove_with_retry(std::filesystem::path(obj_file));
         return false;
     }
-    for (const auto &fip_obj : fip_objects.value()) {
-        std::string fip_obj_path = ".fip/cache/" + std::string(fip_obj.data()) + file_ending;
-        obj_files.emplace_back(fip_obj_path);
+    for (const auto &fip_artifact : artifacts.value().artifacts) {
+        obj_files.emplace_back(fip_artifact);
     }
+    std::vector<std::string> all_flags = flags;
+    all_flags.insert(all_flags.end(), artifacts.value().flags.begin(), artifacts.value().flags.end());
     bool link_success = Linker::link( //
-        obj_files,                    // input object files
+        obj_files,                    // input artifacts
         binary_file,                  // output executable
-        flags,                        // linking flags
+        all_flags,                    // linking flags
         is_static                     // debug flag
     );
     Profiler::end_task("Linking " + obj_file + " to a binary");
