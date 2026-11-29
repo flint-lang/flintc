@@ -554,7 +554,7 @@ void Generator::Expression::convert_type_to_ext( //
                 convert_data_type_to_ext(builder, ctx, type, value, args, scratchspace_offset);
                 return;
             case Type::Variation::DATA: {
-                llvm::Value *const data_ptr = IR::aligned_load(builder, PTR_TY, value, "loaded_data");
+                llvm::Value *const data_ptr = is_reference ? IR::aligned_load(builder, PTR_TY, value, "loaded_data") : value;
                 convert_data_type_to_ext(builder, ctx, type, data_ptr, args, scratchspace_offset);
                 return;
             }
@@ -582,7 +582,7 @@ void Generator::Expression::convert_type_to_ext( //
             convert_data_type_to_ext(builder, ctx, type, value, args, scratchspace_offset);
             return;
         case Type::Variation::DATA: {
-            llvm::Value *const data_ptr = IR::aligned_load(builder, PTR_TY, value, "loaded_data");
+            llvm::Value *const data_ptr = is_reference ? IR::aligned_load(builder, PTR_TY, value, "loaded_data") : value;
             convert_data_type_to_ext(builder, ctx, type, data_ptr, args, scratchspace_offset);
             return;
         }
@@ -2695,7 +2695,7 @@ Generator::group_mapping Generator::Expression::generate_instance_call( //
             // Prepare all the arguments we pass to the function
             std::vector<llvm::Value *> args;
             std::vector<std::pair<std::shared_ptr<Type>, bool>> parameters;
-            for (const auto &param: call_node->function->parameters) {
+            for (const auto &param : call_node->function->parameters) {
                 parameters.emplace_back(param.type, param.is_mutable);
             }
             if (!generate_call_arg_prep(builder, ctx, args, garbage, call_node->arguments, parameters)) {
