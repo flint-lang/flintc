@@ -1,6 +1,6 @@
 use Core.time
 
-use Fip.raylib as rl
+use raylib as rl
 
 use "ball.ft"
 use "collisions.ft"

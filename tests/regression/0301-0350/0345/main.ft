@@ -1,5 +1,5 @@
 use Core.print
-use Fip.c
+use ext
 
 def main():
 	opaque ptr = malloc(100);

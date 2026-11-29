@@ -1,7 +1,7 @@
 use Core.random as rand
 use Core.math as math
 
-use Fip.raylib as rl
+use raylib as rl
 
 const data CScreen:
     int WIDTH = 800;

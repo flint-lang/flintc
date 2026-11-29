@@ -1,5 +1,6 @@
 use Core.math
-use Fip.raylib
+
+use raylib
 
 use "main.ft"
 use "player.ft"

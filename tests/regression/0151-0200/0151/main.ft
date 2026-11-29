@@ -1,4 +1,4 @@
-use Fip.c
+use ext
 
 def main():
 	print_enum(MyEnum.VAL1);

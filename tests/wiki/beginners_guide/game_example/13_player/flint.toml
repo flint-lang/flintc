@@ -1,0 +1,8 @@
+[config]
+main = "main.ft"
+
+[raylib]
+kind = "fip-c"
+url = "https://github.com/raysan5/raylib"
+tag = "6.0"
+sha256 = "2b3ee1e2120c7a0796b33062c7e9a694dd8a8caa56a96319ac8c8ecf54a90d0b"

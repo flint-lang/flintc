@@ -2,7 +2,7 @@ use Core.print
 use Core.time
 use Core.math
 
-use Fip.raylib as rl
+use raylib as rl
 
 const data AudioConfig:
 	int SAMPLE_RATE = 44100;

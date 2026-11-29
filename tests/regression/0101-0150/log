@@ -1,0 +1,4 @@
+ld.lld: error: undefined symbol: foo
+>>> referenced by 0141.ft:6
+>>>               main.o:(_main)
+Linking failed with LLD

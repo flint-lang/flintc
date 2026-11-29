@@ -148,7 +148,7 @@ test "0127":
 test "0128":
 	str path ="regression/0101-0150";
 	str file = "0128.ft";
-	test_file_fail($"{path}/{file}", "Parse Error at regression/0101-0150/0128.ft:4:1\n└─┬┤E0000│\n4 │ #test_wololo\n┌─┴─┘\n├─ Unknown annotation 'test_wololo'\n└─ Known annotations are:\n    ├─ #fip_disable\n    ├─ #test_deinit\n    ├─ #test_entry\n    ├─ #test_init\n    ├─ #test_output_show_on_success\n    ├─ #test_output_silent_on_failure\n    ├─ #test_performance\n    ├─ #test_post\n    ├─ #test_post_always\n    ├─ #test_pre\n    └─ #test_should_fail\n");
+	test_file_fail($"{path}/{file}", "Parse Error at regression/0101-0150/0128.ft:4:1\n└─┬┤E0000│\n4 │ #test_wololo\n┌─┴─┘\n├─ Unknown annotation 'test_wololo'\n└─ Known annotations are:\n    ├─ #test_deinit\n    ├─ #test_entry\n    ├─ #test_init\n    ├─ #test_output_show_on_success\n    ├─ #test_output_silent_on_failure\n    ├─ #test_performance\n    ├─ #test_post\n    ├─ #test_post_always\n    ├─ #test_pre\n    └─ #test_should_fail\n");
 
 test "0129":
 	str path ="regression/0101-0150";
@@ -213,7 +213,7 @@ test "0140":
 test "0141":
 	str path ="regression/0101-0150";
 	str file = "0141.ft";
-	test_file_fail($"{path}/{file}", "Parse Error at regression/0101-0150/0141.ft:3:1\n└─┬┤E0000│\n3 │ extern def foo(i32 x, i32 y) -> i32;\n┌─┴─┘\n├─ No '.fip' directory found\n├─ To be able to interop with extern code you need the FIP set up\n└─ For further information look at 'https://flint-lang.github.io/wiki/v0.4.2-core/beginners_guide/9_interop/2_defining.html'\n");
+	test_file_fail($"{path}/{file}", "ld.lld: error: undefined symbol: foo\n>>> referenced by 0141.ft:6\n>>>               main.o:(_main)\nLinking failed with LLD\n");
 
 test "0142":
 	str path ="regression/0101-0150";

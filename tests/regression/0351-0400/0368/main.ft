@@ -1,6 +1,6 @@
-use Fip.raylib
-
 use Core.time
+
+use raylib
 
 def main():
 	InitWindow(800, 600, "test");

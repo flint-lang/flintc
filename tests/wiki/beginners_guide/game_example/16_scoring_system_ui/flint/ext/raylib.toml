@@ -1,0 +1,2 @@
+headers = ["src/raylib.h"]
+flags = ["-lraylib"]

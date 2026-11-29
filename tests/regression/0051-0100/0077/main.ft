@@ -1,6 +1,6 @@
 use Core.print
 
-use Fip.c
+use ext
 
 def main():
 	print("Hello, World!\n");

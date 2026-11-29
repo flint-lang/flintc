@@ -1,9 +1,6 @@
 use Core.print
 
-#fip_disable
 extern def malloc(mut u64 n) -> opaque;
-
-#fip_disable
 extern def free(mut opaque ptr);
 
 def main():

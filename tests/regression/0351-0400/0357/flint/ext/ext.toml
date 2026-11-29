@@ -1,0 +1,3 @@
+headers = ["extern.h"]
+build = ["gcc", "-x", "c", "-c", "extern.h", "-o", "ext.o"]
+artifacts = ["ext.o"]

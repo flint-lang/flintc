@@ -1,0 +1,6 @@
+[config]
+main = "main.ft"
+
+[ext]
+kind = "fip-c"
+path = "."

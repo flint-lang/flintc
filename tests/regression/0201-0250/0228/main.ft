@@ -1,5 +1,5 @@
-use Fip.raylib
 use Core.time
+use raylib
 
 const data Globals:
 	Color RAYWHITE = (245, 245, 245, 255);

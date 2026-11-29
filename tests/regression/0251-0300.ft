@@ -230,7 +230,7 @@ test "0294":
 test "0295":
 	str path = "regression/0251-0300/0295";
 	str file = "main.ft";
-	test_file_fail_in(1, path, file, "Parse Error at main.ft:5:1\n└─┬┤E0000│\n5 │ extern def add(mut i32 x, mut i32 y) -> i32;\n┌─┴─┘\n└─ Extern function could not be found in any FIP module\n");
+	test_file_fail_in(1, path, file, "ld.lld: error: undefined symbol: hello\n>>> referenced by main.ft:8\n>>>               main.o:(_main)\n\nld.lld: error: undefined symbol: add\n>>> referenced by main.ft:9\n>>>               main.o:(_main)\n>>> did you mean: fadd\n");
 
 test "0296":
 	str path = "regression/0251-0300/0296";

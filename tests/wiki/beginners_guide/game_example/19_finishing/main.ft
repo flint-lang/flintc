@@ -1,7 +1,7 @@
 use Core.time
 use Core.print
 
-use Fip.raylib as rl
+use raylib as rl
 
 use "audio.ft"
 use "ball.ft"

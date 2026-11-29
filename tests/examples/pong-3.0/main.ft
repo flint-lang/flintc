@@ -2,7 +2,7 @@ use Core.print
 use Core.math
 use Core.time
 
-use Fip.raylib
+use raylib
 
 use "ball.ft"
 use "player.ft"

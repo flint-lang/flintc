@@ -1,5 +1,5 @@
 use Core.print
-use Fip.raylib
+use raylib
 
 use "main.ft"
 use "ball.ft"
