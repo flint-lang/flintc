@@ -968,6 +968,12 @@ void Generator::Expression::convert_data_type_to_ext( //
         args.emplace_back(result);
         ASSERT(stacks[0].empty());
     }
+    if (stacks[1].empty()) {
+        ASSERT(elem_idx == elem_types.size());
+        builder.CreateBr(convert_type_to_ext_merge_block);
+        builder.SetInsertPoint(convert_type_to_ext_merge_block);
+        return;
+    }
     if (stacks[1].size() == 1) {
         llvm::Value *elem_ptr = create_expanded_gep(builder, _struct_type, value, elem_gep_path, elem_idx);
         llvm::Value *elem = IR::aligned_load(builder, elem_types.at(elem_idx), elem_ptr);
@@ -1370,6 +1376,13 @@ void Generator::Expression::convert_data_type_from_ext( //
             stacks[0].pop();
         }
         ASSERT(stacks[0].empty());
+    }
+    if (stacks[1].empty()) {
+        ASSERT(elem_idx == elem_types.size());
+        value = result_ptr;
+        builder.CreateBr(convert_type_from_ext_merge_block);
+        builder.SetInsertPoint(convert_type_from_ext_merge_block);
+        return;
     }
     if (stacks[1].size() == 1) {
         llvm::Value *elem = builder.CreateExtractValue(value, 1);

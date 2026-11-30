@@ -267,3 +267,8 @@ test "0596":
 	str path = "regression/0551-0600/0596";
 	str file = "main.ft";
 	test_file_ok_in(path, file, "add(10, 20) = 30\n");
+
+test "0597":
+	str path = "regression/0551-0600/0597";
+	str file = "main.ft";
+	test_file_ok_in(path, file, "s.(a, b) = (10, 3.200000)\n");
