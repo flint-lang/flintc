@@ -17,6 +17,7 @@
         .tomlc17 = .{
             .url = "https://github.com/cktan/tomlc17/archive/refs/tags/R250712.tar.gz",
             .hash = "N-V-__8AAFeHAgBabNQUR0r3Nw2q1AtSvpwQVLt8ihh50mYO",
+            .lazy = true,
         },
     },
     .paths = .{

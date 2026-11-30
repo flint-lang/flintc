@@ -176,7 +176,6 @@ bool FIP::init() {
         const std::optional<std::filesystem::path> module_path = get_full_path_of_module(module_name);
         if (!module_path.has_value()) {
             fip_print(MASTER_ID, FIP_ERROR, "Interop module '%s' for extern dependency not found in PATH", module_name.c_str());
-            THROW_BASIC_ERR(ERR_PARSING);
             return false;
         }
 
@@ -186,7 +185,6 @@ bool FIP::init() {
         uint32_t id = 0;
         if (!fip_spawn_interop_module(&modules, module_str.data(), dep_root_str.data(), config_str.data(), &id)) {
             fip_print(MASTER_ID, FIP_ERROR, "Failed to spawn interop module '%s'", module_name.c_str());
-            THROW_BASIC_ERR(ERR_PARSING);
             return false;
         }
         dependency_slaves.push_back({dep, id});
@@ -194,7 +192,6 @@ bool FIP::init() {
 
     if (!fip_master_init(&modules)) {
         fip_print(MASTER_ID, FIP_ERROR, "Failed to initialize FIP master");
-        THROW_BASIC_ERR(ERR_PARSING);
         return false;
     }
 
@@ -226,7 +223,6 @@ bool FIP::init() {
                 fip_free_msg(&master_state.responses[j]);
             }
             master_state.response_count = 0;
-            THROW_BASIC_ERR(ERR_PARSING);
             return false;
         }
     }
