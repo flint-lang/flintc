@@ -1394,7 +1394,7 @@ std::optional<TestNode> Parser::create_test(const token_slice &definition) {
         });
 
     // Check if this test already exists within this file
-    if (!TestNode::check_test_name(file_name, test_name)) {
+    if (!TestNode::check_test_name(file_node_ptr->file_namespace->namespace_hash, test_name)) {
         THROW_ERR(ErrTestRedefinition, ERR_PARSING, file_hash, it->line, it->column, test_name);
         return std::nullopt;
     }
@@ -1415,7 +1415,7 @@ std::optional<TestNode> Parser::create_test(const token_slice &definition) {
         ) {
             continue;
         }
-        if (!TestNode::check_setup_test(file_name, kind)) {
+        if (!TestNode::check_setup_test(file_node_ptr->file_namespace->namespace_hash, kind)) {
             THROW_ERR(ErrTestSetupDuplicate, ERR_PARSING, file_hash, line, column, std::string(annotation_map_rev.at(kind)));
             return std::nullopt;
         }

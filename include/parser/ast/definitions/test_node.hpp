@@ -72,18 +72,18 @@ class TestNode : public DefinitionNode {
     unsigned int test_id = get_next_test_id();
 
     /// @function `check_test_name`
-    /// @brief Checks if a given test name already exists in the given file, if it does, this function throws up
+    /// @brief Checks if a given test name already exists in the given file, if it does, this function returns false
     ///
-    /// @param `file_name` The name of the file to check for the test names
+    /// @param `file_hash` The hash of the file to check for the test names
     /// @param `name` The name of the test to check for
     /// @return `bool` Whether the test name was okay
-    [[nodiscard]] static bool check_test_name(const std::string &file_name, const std::string &name) {
+    [[nodiscard]] static bool check_test_name(const Hash &file_hash, const std::string &name) {
         std::lock_guard<std::mutex> lock(test_names_mutex);
-        if (test_names.find(file_name) == test_names.end()) {
-            test_names[file_name] = {name};
+        if (test_names.find(file_hash) == test_names.end()) {
+            test_names[file_hash] = {name};
             return true;
         }
-        std::vector<std::string> &tests = test_names.at(file_name);
+        std::vector<std::string> &tests = test_names.at(file_hash);
         if (std::find(tests.begin(), tests.end(), name) != tests.end()) {
             return false;
         }
@@ -111,9 +111,9 @@ class TestNode : public DefinitionNode {
     /// @param `file_name` The name of the file to check for the setup tests
     /// @param `kind` The annotation kind to check and register for
     /// @return `bool` Whether the annotation kind can be used, `false` if a test with that kind already exists in the file
-    [[nodiscard]] static bool check_setup_test(const std::string &file_name, const AnnotationKind kind) {
+    [[nodiscard]] static bool check_setup_test(const Hash &file_hash, const AnnotationKind kind) {
         std::lock_guard<std::mutex> lock(setup_tests_mutex);
-        std::unordered_set<AnnotationKind> &kinds = setup_tests[file_name];
+        std::unordered_set<AnnotationKind> &kinds = setup_tests[file_hash];
         if (kinds.find(kind) != kinds.end()) {
             return false;
         }
@@ -123,17 +123,17 @@ class TestNode : public DefinitionNode {
 
   private:
     /// @var `test_names`
-    /// @brief A map which maps each file name to a list of tests defined inside the file
-    static inline std::unordered_map<std::string, std::vector<std::string>> test_names;
+    /// @brief A map which maps each file hash to a list of tests defined inside the file
+    static inline std::unordered_map<Hash, std::vector<std::string>> test_names;
 
     /// @var `test_names_mutex`
     /// @brief Mutex for the test names map variable
     static inline std::mutex test_names_mutex;
 
     /// @var `setup_tests`
-    /// @brief A map which maps each file name to the set of setup annotation kinds (`#test_init`, `#test_pre`, `#test_post`,
+    /// @brief A map which maps each file hash to the set of setup annotation kinds (`#test_init`, `#test_pre`, `#test_post`,
     /// `#test_deinit`) already defined inside the file
-    static inline std::unordered_map<std::string, std::unordered_set<AnnotationKind>> setup_tests;
+    static inline std::unordered_map<Hash, std::unordered_set<AnnotationKind>> setup_tests;
 
     /// @var `setup_tests_mutex`
     /// @brief Mutex for the setup tests map variable
