@@ -2030,8 +2030,25 @@ bool Generator::Statement::generate_assign_to_lvalue( //
 bool Generator::Statement::generate_assignment(llvm::IRBuilder<> &builder, GenerationContext &ctx, const AssignmentNode *assignment_node) {
     Expression::garbage_type garbage;
     const bool is_discarded = assignment_node->name == "_";
-    const bool is_reference = is_discarded || assignment_node->type->get_variation() == Type::Variation::ERROR_SET;
+    // There is some special-casing for assignments of fixed arrays here. Because const arrays are stored on the TS inline, we need to set
+    // the `ctx.dest`, then generate the expression which already stores the RHS directly into the fixed array.
+    const bool is_fixed_array_assign = assignment_node->type->get_variation() == Type::Variation::ARRAY //
+        && assignment_node->type->as<ArrayType>()->sizes.has_value();
+    const bool is_reference = !is_fixed_array_assign //
+        && (is_discarded || assignment_node->type->get_variation() == Type::Variation::ERROR_SET);
+    if (is_fixed_array_assign) {
+        if (ctx.scope->variables.find(assignment_node->name) == ctx.scope->variables.end()) {
+            THROW_BASIC_ERR(ERR_GENERATING);
+            return false;
+        }
+        const unsigned int variable_decl_scope = ctx.scope->variables.at(assignment_node->name).scope_id;
+        llvm::Value *const lhs = Allocation::get(builder, ctx, "s" + std::to_string(variable_decl_scope) + "::" + assignment_node->name);
+        ctx.dest = lhs;
+    }
     auto expr = Expression::generate_expression(builder, ctx, garbage, 0, assignment_node->expression.get(), is_reference);
+    if (is_fixed_array_assign) {
+        ctx.dest = nullptr;
+    }
     if (!expr.has_value()) {
         THROW_BASIC_ERR(ERR_GENERATING);
         return false;
@@ -2043,6 +2060,11 @@ bool Generator::Statement::generate_assignment(llvm::IRBuilder<> &builder, Gener
     if (!clear_garbage(builder, garbage)) {
         THROW_BASIC_ERR(ERR_GENERATING);
         return false;
+    }
+    // Fixed arrays need to stop here as the code below would try to assign a pointer to the RHS to the LHS which overwrites the first 8
+    // bytes of the fixed array, which is incorrect.
+    if (is_fixed_array_assign) {
+        return true;
     }
 
     // Handle discard assignment `_ = expr`

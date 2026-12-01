@@ -1,0 +1,7 @@
+use Core.print
+
+def main():
+	u32x2[2] thing;
+	thing = u32x2[2](u32x2{100, 200});
+	print($"thing[0] = {thing[0]}\n");
+	print($"thing[1] = {thing[1]}\n");
