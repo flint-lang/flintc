@@ -28,7 +28,7 @@ test "4_generic_fn_bogus_ok.ft":
 test "5_generic_fn_bogus_err.ft":
 	str path = "wiki/intermediates_guide/comptime";
 	str file = "5_generic_fn_bogus_err.ft";
-	test_file_fail($"{path}/{file}", "Parse Error at wiki/intermediates_guide/comptime/5_generic_fn_bogus_err.ft:4:16\n└─┬┤E0000│\n3 │ def foo[type T](T x) -> T:\n4 │ »   ahahsdl := alsdfba(T);\n┌─┴────────────────┘\n└─ Call of undefined function 'alsdfba(i32)'\n\nParse Error at wiki/intermediates_guide/comptime/5_generic_fn_bogus_err.ft:8:15\n└─┬┤E0000│\n6 │ def main():\n8 │ »   i32 res = foo[i32](10);\n┌─┴───────────────┘\n├─ Call of undefined function 'foo(int)'\n└─ Possible functions you could mean:\n    └─ foo[type T](const T x) from file '5_generic_fn_bogus_err.ft'");
+	test_file_fail($"{path}/{file}", "Parse Error at wiki/intermediates_guide/comptime/5_generic_fn_bogus_err.ft:4:16\n└─┬┤E0000│\n3 │ def foo[type T](T x) -> T:\n4 │ »   ahahsdl := alsdfba(T);\n┌─┴────────────────┘\n└─ Call of undefined function 'alsdfba(i32)'\n\nParse Error at wiki/intermediates_guide/comptime/5_generic_fn_bogus_err.ft:3:1\n└─┬┤E0000│\n3 │ def foo[type T](T x) -> T:\n┌─┴─┘\n├─ Specialization of function failed\n└─ Passed-in comptime values are:\n    └─ 'type T' was unresolved\n\nParse Error at wiki/intermediates_guide/comptime/5_generic_fn_bogus_err.ft:8:15\n└─┬┤E0000│\n6 │ def main():\n8 │ »   i32 res = foo[i32](10);\n┌─┴───────────────┘\n├─ Call of undefined function 'foo(int)'\n└─ Possible functions you could mean:\n    └─ foo[type T](const T x) from file '5_generic_fn_bogus_err.ft'\n");
 
 test "6_generic_fn_inferrence.ft":
 	str path = "wiki/intermediates_guide/comptime";
