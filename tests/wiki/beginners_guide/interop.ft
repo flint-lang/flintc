@@ -18,10 +18,39 @@ test "1_still_crash":
 	test_file_fail_in(path, file, $"Error: Dependency 'ext' of kind 'fip-c' is missing its configuration file at '{toml_path}'\n");
 
 test "2_still_crash":
+	const bool is_windows = not file_exists("/tmp");
 	str path = "wiki/beginners_guide/interop/2_still_crash";
 	str file = "main.ft";
-	// To emulate a missing installed fip-c module we just disable the module in the `fip.toml` file
-	test_file_fail_in(path, file, "[Master]  [", "] [ERROR]: Interop module 'fip-c' for extern dependency not found in PATH\n");
+
+	str find_cmd = "which";
+	if is_windows:
+		find_cmd = "where";
+	(exit_code, output) := system_command($"{find_cmd} flintc");
+	assert(exit_code == 0);
+	assert(output[output.len - 1] == '\n');
+	assert(output.len > 8); // > '/flintc\n'.len
+	str flintc_dir = output[0..output.len - 7];
+
+	cwd := get_cwd();
+	normalized_path := get_path($"{cwd}/{path}");
+
+	// To emulate a missing installed fip-c module we just set the PATH to nothing so that `flintc` can no longer find `fip-c` in the PATH
+	// But setting PATH to nothing also means that we cannot just execute `flintc` directly without an absolute path to it.
+	// Because of that, we put the `flintc_dir` at the *very end* of the the `compile_v` string since this function internally does
+	// "${prefix}flintc {file} {input_flags}" so by letting the `prefix` end with the path to the directory `flintc` is contained in
+	// we essentially created an absolute path to the `flintc` binary
+	str? out = compile_v($"cd {normalized_path} && PATH= {flintc_dir}", file, str[_]{"--no-colors"}, 1, none);
+
+	expected_start := "[\x1b[31mMaster\x1b[0m]  [";
+	expected_end := "] [\x1b[31mERROR\x1b[0m]: Interop module 'fip-c' for extern dependency not found in PATH\n";
+
+	const bool ok =
+		out!.len > expected_start.len + expected_end.len and
+		starts_with(out!, expected_start) and
+		ends_with(out!, expected_end);
+	if not ok:
+		print($"Unexpected output: '{out!}'\n");
+	assert(ok);
 
 test "3_hello":
 	str path = "wiki/beginners_guide/interop/3_hello";
