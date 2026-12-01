@@ -276,4 +276,4 @@ test "0597":
 test "0598":
 	str path = "regression/0551-0600";
 	str file = "0598.ft";
-	test_file_ok(path, file, "thing[0] = (100, 200)\nthing[1] = (100, 200)\n");
+	test_file_ok($"{path}/{file}", "thing[0] = (100, 200)\nthing[1] = (100, 200)\n");
