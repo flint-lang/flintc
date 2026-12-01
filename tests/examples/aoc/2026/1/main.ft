@@ -1,0 +1,37 @@
+use Core.assert
+use Core.filesystem
+use Core.parse
+use Core.print
+
+def get(u32[] numbers, bool top) -> u32:
+	u32x2[3] res;
+	if not top:
+		res = u32x2[3](u32x2{0, 2 ** 31});
+
+	for (i, count) in numbers:
+		if count == 0:
+			continue;
+
+		new := u32x2{u32(i), count};
+		if (top and (count > res[0].y)) or ((not top) and (count < res[0].y)):
+			res.[1, 2] = res.[0, 1];
+			res[0] = new;
+		else if (top and (count > res[1].y)) or ((not top) and (count < res[1].y)):
+			res.[1, 2] = (new, res[1]);
+		else if (top and (count > res[2].y)) or ((not top) and (count < res[2].y)):
+			res[2] = new;
+
+	return res[0].x * res[1].x * res[2].x;
+
+def main():
+	str[] lines = read_lines("input.txt");
+	assert(lines.len > 0);
+	const u64 numsize = lines[0].len;
+	const u64 numcount = 10 ** numsize;
+	u32[] numbers = u32[numcount](0);
+	for (_, line) in lines:
+		const u32 num = parse_u32(line);
+		numbers[num] += 1;
+
+	print($"part_1: {get(numbers, true)}\n");
+	print($"part_2: {get(numbers, false)}\n");

@@ -1,0 +1,9 @@
+use Core.assert
+
+use "../../../utils.ft"
+
+#test_performance
+test "Day 1":
+	str path = "examples/aoc/2026/1";
+	str file = "main.ft";
+	test_file_ok_in(path, file, "part_1: 164978112\npart_2: 115458408\n");
