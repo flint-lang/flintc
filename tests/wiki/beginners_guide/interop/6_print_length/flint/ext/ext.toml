@@ -1,0 +1,3 @@
+headers = ["print.c"]
+build = ["gcc", "-c", "print.c", "-o", "print.o"]
+artifacts = ["print.o"]

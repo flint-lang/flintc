@@ -1,4 +1,0 @@
-[c]
-headers = ["data.c"]
-sources = ["data.c"]
-command = ["clang", "-c", "__SOURCES__", "-o", "__OUTPUT__"]

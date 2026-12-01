@@ -1,8 +1,0 @@
-use Fip.c
-
-def main():
-    GLFrame frame = create_frame();
-    GLFrame obj = create_object();
-
-    free_frame(&frame);
-    free_object(&obj);

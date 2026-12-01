@@ -3,6 +3,7 @@
 **/.fip/log
 **/.fip/cache
 **.obj
+**.o
 .vscode
 .flintc
 .cache
@@ -15,17 +16,11 @@ c_test
 scripts/profiling
 test.exe
 test.pdb
-test.obj
 main.exe
 main.pdb
-main.obj
 main
-main.o
-mylib.o
-mylib.obj
 test
 !test/
-test.o
 logfile
 zig-out
 zig-pkg

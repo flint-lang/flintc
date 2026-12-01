@@ -1,0 +1,8 @@
+use Core.print
+use ext
+
+def main():
+    Vector3 v1 = (1.2, 2.3, 4.5);
+    Vector3 v2 = (12.5, 66.8, 35.98);
+    Vector3 res = add(v1, v2);
+    print($"res = {res}\n");

@@ -1,0 +1,3 @@
+[ext]
+kind = "fip-c"
+path = "."

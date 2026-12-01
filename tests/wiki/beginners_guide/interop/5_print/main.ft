@@ -1,0 +1,5 @@
+use ext
+
+def main():
+    str text = "Hello, World!";
+    print(text);

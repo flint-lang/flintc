@@ -1,4 +1,0 @@
-[c]
-headers = ["data.c"]
-sources = ["data.c"]
-command = ["gcc", "-c", "__SOURCES__", "-o", "__OUTPUT__"]

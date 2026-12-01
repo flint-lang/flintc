@@ -1,0 +1,3 @@
+headers = ["hello.c"]
+build = ["gcc", "-c", "hello.c", "-o", "hello.o"]
+artifacts = ["hello.o"]

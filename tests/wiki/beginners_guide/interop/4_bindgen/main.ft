@@ -1,0 +1,6 @@
+use Core.print
+use ext
+
+def main():
+    hello();
+    print($"add(1, 8) = {add(1, 8)}\n");

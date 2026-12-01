@@ -1,0 +1,8 @@
+use Core.print
+use ext
+
+def main():
+	i32 x = 5;
+	i32 y = 10;
+	add(&x, y);
+	print($"x = {x}\n");

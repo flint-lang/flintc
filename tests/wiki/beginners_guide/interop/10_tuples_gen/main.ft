@@ -1,0 +1,5 @@
+use ext
+
+def main():
+    s := (10, 3.2);
+    print_struct(s);

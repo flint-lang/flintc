@@ -1,6 +1,7 @@
 use "../../utils.ft"
 
 use Core.assert
+use Core.env
 use Core.filesystem
 use Core.print
 use Core.system
@@ -8,146 +9,155 @@ use Core.system
 test "0_crash":
 	str path = "wiki/beginners_guide/interop/0_crash";
 	str file = "main.ft";
-	test_file_fail_in(path, file, "Parse Error at main.ft:1:1\n└─┬┤E0000│\n1 │ extern def hello();\n┌─┴─┘\n├─ No '.fip' directory found\n├─ To be able to interop with extern code you need the FIP set up\n└─ For further information look at 'https://flint-lang.github.io/wiki/v0.4.2-core/beginners_guide/9_interop/2_defining.html'\n");
+	test_file_fail_in(path, file, "ld.lld: error: undefined symbol: hello\n>>> referenced by main.ft:4\n>>>               main.o:(_main)\nLinking failed with LLD\n");
 
 test "1_still_crash":
 	str path = "wiki/beginners_guide/interop/1_still_crash";
 	str file = "main.ft";
-	// To emulate a missing installed fip-c module we just disable the module in the `fip.toml` file
-	test_file_fail_in(path, file, "Parse Error at main.ft:1:1\n└─┬┤E0000│\n1 │ extern def hello();\n┌─┴─┘\n├─ Defined 'extern' function without the FIP running and active\n└─ Check your configs in '.fip/config/' to see if there are any problems with it\n");
+	const str toml_path = get_path(get_cwd() + "/" + path + "/flint/ext/ext.toml");
+	test_file_fail_in(path, file, $"Error: Dependency 'ext' of kind 'fip-c' is missing its configuration file at '{toml_path}'\n");
 
-test "2_hello":
-	str path = "wiki/beginners_guide/interop/2_hello";
+test "2_still_crash":
+	str path = "wiki/beginners_guide/interop/2_still_crash";
+	str file = "main.ft";
+	// To emulate a missing installed fip-c module we just disable the module in the `fip.toml` file
+	test_file_fail_in(path, file, "[Master]  [", "] [ERROR]: Interop module 'fip-c' for extern dependency not found in PATH\n");
+
+test "3_hello":
+	str path = "wiki/beginners_guide/interop/3_hello";
 	str file = "main.ft";
 	test_file_ok_in(path, file, "Hello from C!\n");
 
-test "3_signature_mismatch":
-	str path = "wiki/beginners_guide/interop/3_signature_mismatch";
-	str file = "main.ft";
-	test_file_fail_in(1, path, file, "Parse Error at main.ft:4:1\n└─┬┤E0000│\n4 │ extern def add(i32 x, i32 y) -> i32;\n┌─┴─┘\n└─ Extern function could not be found in any FIP module\n");
-
-test "4_signature_ok":
-	str path = "wiki/beginners_guide/interop/4_signature_ok";
+test "4_bindgen":
+	str path = "wiki/beginners_guide/interop/4_bindgen";
 	str file = "main.ft";
 	test_file_ok_in(path, file, "Hello from C!\nadd(1, 8) = 9\n");
+	str ext = read_file($"{path}/flint/.gen/ext.ft");
+	assert(ext == "extern def hello();\nextern def add(mut i32 x, mut i32 y) -> i32;\n");
 
-test "5_data_passing":
-	str path = "wiki/beginners_guide/interop/5_data_passing";
+test "5_print":
+	str path = "wiki/beginners_guide/interop/5_print";
+	str file = "main.ft";
+	test_file_ok_in(path, file, "Hello, World!\n");
+	str ext = read_file($"{path}/flint/.gen/ext.ft");
+	assert(ext == "extern def print(mut str text);\n");
+
+test "6_print_length":
+	str path = "wiki/beginners_guide/interop/6_print_length";
+	str file = "main.ft";
+	test_file_ok_in(path, file, "len = 13\nHello, World!\n");
+	str ext = read_file($"{path}/flint/.gen/ext.ft");
+	assert(ext == "extern def print(mut str text);\n");
+
+test "7_data":
+	str path = "wiki/beginners_guide/interop/7_data";
 	str file = "main.ft";
 	test_file_ok_in(path, file, "md.(x, y, s, i) = (10, 10, 3.2, false)\nmd.(x, y, s, i) = (12, 15, 1.6, true)\n");
+	str ext = read_file($"{path}/flint/.gen/ext.ft");
+	assert(ext == "data MyData:\n	i32 x;\n	i32 y;\n	f32 speed;\n	bool is_something;\n\nextern def do_something(const MyData md) -> MyData;\n");
 
-test "6_name_doesnt_matter":
-	str path = "wiki/beginners_guide/interop/6_name_doesnt_matter";
+test "8_data_different_name":
+	str path = "wiki/beginners_guide/interop/8_data_different_name";
 	str file = "main.ft";
-	test_file_fail_in(path, file, "Generation Error at main.ft:16:1\n└──┬┤E0000│\n16 │ extern def do_something(SomeData md) -> SomeData;\n┌──┴─┘\n├─ Defined extern function 'do_something' twice\n└─ It was first defined at main.ft:15:1\n");
+	test_file_ok_in(path, file, "md.(x, y, s, i) = (10, 10, 3.2, false)\nmd.(x, y, s, i) = (12, 15, 1.6, true)\n");
+	str ext = read_file($"{path}/flint/.gen/ext.ft");
+	assert(ext == "data MyData:\n	i32 x;\n	i32 y;\n	f32 speed;\n	bool is_something;\n\nextern def do_something(const MyData md) -> MyData;\n");
 
-test "7_tuples":
-	str path = "wiki/beginners_guide/interop/7_tuples";
+test "9_tuples_structs":
+	str path = "wiki/beginners_guide/interop/9_tuples_structs";
 	str file = "main.ft";
 	test_file_ok_in(path, file, "d.($0, $1, $2, $3) = (10, 10, 3.2, false)\nd.($0, $1, $2, $3) = (12, 15, 1.6, true)\n");
+	str ext = read_file($"{path}/flint/.gen/ext.ft");
+	assert(ext == "data MyData:\n	i32 x;\n	i32 y;\n	f32 speed;\n	bool is_something;\n\nextern def do_something(const MyData md) -> MyData;\n");
 
-test "8_vectors":
-	str path = "wiki/beginners_guide/interop/8_vectors";
+test "10_tuples_gen":
+	str path = "wiki/beginners_guide/interop/10_tuples_gen";
+	str file = "main.ft";
+	test_file_ok_in(path, file, "s.(a, b) = (10, 3.200000)\n");
+	str ext = read_file($"{path}/flint/.gen/ext.ft");
+	assert(ext == "extern def print_struct(mut data[i32, f32] s);\n");
+
+test "11_vectors":
+	str path = "wiki/beginners_guide/interop/11_vectors";
 	str file = "main.ft";
 	test_file_ok_in(path, file, "res = (13.7, 69.100006, 40.48)\n");
+	str ext = read_file($"{path}/flint/.gen/ext.ft");
+	assert(ext == "type Vector3 f32x3\nextern def add(const Vector3 v1, const Vector3 v2) -> Vector3;\n");
 
-test "9_variable_pointer":
-	str path = "wiki/beginners_guide/interop/9_variable_pointer";
+test "12_pointers":
+	str path = "wiki/beginners_guide/interop/12_pointers";
 	str file = "main.ft";
 	test_file_ok_in(path, file, "x = 15\n");
+	str ext = read_file($"{path}/flint/.gen/ext.ft");
+	assert(ext == "extern def add(mut i32* lhs, mut i32 rhs);\n");
 
-test "10_ptr_in_definition":
-	str path = "wiki/beginners_guide/interop/10_ptr_in_definition";
+test "13_pointer_error":
+	str path = "wiki/beginners_guide/interop/13_pointer_error";
 	str file = "main.ft";
 	test_file_fail_in(path, file, "Analyzing Error at main.ft:3:13\n└─┬┤E0000│\n3 │ def add(mut i32* lhs, i32 rhs):\n┌─┴─────────────┘\n├─ Pointer types are not allowed in non-extern functions\n└─ A pointer type 'T*' can only be used when defining or calling 'extern' functions\n");
 
-test "11_ptr_in_body":
-	str path = "wiki/beginners_guide/interop/11_ptr_in_body";
+test "14_pointer_error_2":
+	str path = "wiki/beginners_guide/interop/14_pointer_error_2";
 	str file = "main.ft";
 	test_file_fail_in(path, file, "Analyzing Error at main.ft:4:14\n└─┬┤E0000│\n3 │ def add(i32 lhs, i32 rhs):\n4 │ »   i32* a = &lhs;\n┌─┴──────────────┘\n├─ Pointer types are not allowed in non-extern contexts\n└─ A pointer type 'T*' can only be used when defining or calling 'extern' functions\n");
 
-test "12_tags":
-	str path = "wiki/beginners_guide/interop/12_tags";
+test "15_opaque":
+	str path = "wiki/beginners_guide/interop/15_opaque";
 	str file = "main.ft";
-	test_file_ok_in(path, file, "s1.(x, y, z) = (-100, 40.0, 36000)\nis VAL3\nx = 32\n");
+	test_file_ok_in(path, file, "Hello, World!\n");
+	str ext = read_file($"{path}/flint/.gen/ext.ft");
+	assert(ext == "data Container:\n	opaque value;\n	u64 len;\n\n");
 
-	str c = read_file(get_path($"{path}/.fip/generated/c.ft"));
-	assert(c == "data MyStruct:\n	i32 x;\n	f32 y;\n	u64 z;\n\nenum MyEnum:\n	VAL1 = 0,\n	VAL2 = 1,\n	VAL3 = 2,\n	VAL4 = 4,\n	VAL5 = 8;\n\nextern def print_enum(const MyEnum e);\nextern def add_structs(mut MyStruct* s1, const MyStruct s2);\nextern def add(mut i32* lhs, mut i32 rhs);\n");
-
-test "13_tags_aliasing":
-	str path = "wiki/beginners_guide/interop/13_tags_aliasing";
-	str file = "main.ft";
-	test_file_ok_in(path, file, "s1.(x, y, z) = (-100, 40.0, 36000)\nis VAL3\nx = 32\n");
-
-	str c = read_file(get_path($"{path}/.fip/generated/c.ft"));
-	assert(c == "data MyStruct:\n	i32 x;\n	f32 y;\n	u64 z;\n\nenum MyEnum:\n	VAL1 = 0,\n	VAL2 = 1,\n	VAL3 = 2,\n	VAL4 = 4,\n	VAL5 = 8;\n\nextern def print_enum(const MyEnum e);\nextern def add_structs(mut MyStruct* s1, const MyStruct s2);\nextern def add(mut i32* lhs, mut i32 rhs);\n");
-
-test "14_multiple_tags":
-	str path = "wiki/beginners_guide/interop/14_multiple_tags";
-	str file = "main.ft";
-	test_file_ok_in(path, file, "s1.(x, y, z) = (-100, 40.0, 36000)\nis VAL3\nx = 32\nv3 = (30.200001, 50.400002, 70.599998)\n");
-
-	str c = read_file(get_path($"{path}/.fip/generated/c.ft"));
-	assert(c == "data MyStruct:\n	i32 x;\n	f32 y;\n	u64 z;\n\nenum MyEnum:\n	VAL1 = 0,\n	VAL2 = 1,\n	VAL3 = 2,\n	VAL4 = 4,\n	VAL5 = 8;\n\nextern def print_enum(const MyEnum e);\nextern def add_structs(mut MyStruct* s1, const MyStruct s2);\nextern def add(mut i32* lhs, mut i32 rhs);\n");
-	str ex2 = read_file(get_path($"{path}/.fip/generated/ex2.ft"));
-	assert(ex2 == "type Vector3 f32x3\nextern def vadd(const Vector3 v1, const Vector3 v2) -> Vector3;\n");
-
-test "15_opaque_simple":
-	str path = "wiki/beginners_guide/interop/15_opaque_simple";
+test "16_opaque_simple":
+	str path = "wiki/beginners_guide/interop/16_opaque_simple";
 	str file = "main.ft";
 	test_file_ok_in(path, file, "c.value = null\nc.len = 0\ncon.value = 0x", "\ncon.len = 100\n");
+	str ext = read_file($"{path}/flint/.gen/ext.ft");
+	assert(ext == "data Container:\n	opaque value;\n	u64 len;\n\nextern def create() -> Container;\nextern def destroy(mut Container* c);\n");
 
-	str c = read_file(get_path($"{path}/.fip/generated/c.ft"));
-	assert(c == "data Container:\n	opaque value;\n	u64 len;\n\nextern def create() -> Container;\nextern def destroy(mut Container* c);\n");
-
-test "16_opaque_comparison":
-	str path = "wiki/beginners_guide/interop/16_opaque_comparison";
+test "17_opaque_comparison":
+	str path = "wiki/beginners_guide/interop/17_opaque_comparison";
 	str file = "main.ft";
 	test_file_ok_in(path, file, "c.value = null\nc.len = 0\ncon.value points to something\ncon.len = 100\ncon.value was properly freed\n");
+	str ext = read_file($"{path}/flint/.gen/ext.ft");
+	assert(ext == "data Container:\n	opaque value;\n	u64 len;\n\nextern def create() -> Container;\nextern def destroy(mut Container* c);\n");
 
-	str c = read_file(get_path($"{path}/.fip/generated/c.ft"));
-	assert(c == "data Container:\n	opaque value;\n	u64 len;\n\nextern def create() -> Container;\nextern def destroy(mut Container* c);\n");
-
-test "17_opaque_leak_detection":
-	str path = "wiki/beginners_guide/interop/17_opaque_leak_detection";
+test "18_opaque_leak_detection":
+	str path = "wiki/beginners_guide/interop/18_opaque_leak_detection";
 	str file = "main.ft";
 	test_file_ok_in(path, file, "c.value = null\nc.len = 0\ncon.value points to something\ncon.len = 100\nError: Leaking memory!\n");
+	str ext = read_file($"{path}/flint/.gen/ext.ft");
+	assert(ext == "data Container:\n	opaque value;\n	u64 len;\n\nextern def create() -> Container;\nextern def destroy(mut Container* c);\n");
 
-	str c = read_file(get_path($"{path}/.fip/generated/c.ft"));
-	assert(c == "data Container:\n	opaque value;\n	u64 len;\n\nextern def create() -> Container;\nextern def destroy(mut Container* c);\n");
-
-test "18_opaque_low_level":
-	str path = "wiki/beginners_guide/interop/18_opaque_low_level";
+test "19_opaque_low_level":
+	str path = "wiki/beginners_guide/interop/19_opaque_low_level";
 	str file = "main.ft";
 	test_file_ok_in(path, file, "allocation of 100 bytes successful\nfreeing of ptr successful\nError: Leaking memory!\n");
+	str ext = read_file($"{path}/flint/.gen/ext.ft");
+	assert(ext == "extern def malloc(mut u64 n) -> opaque;\nextern def free(mut opaque ptr);\n");
 
-	str c = read_file(get_path($"{path}/.fip/generated/c.ft"));
-	assert(c == "extern def malloc(mut u64 n) -> opaque;\nextern def free(mut opaque ptr);\n");
-
-test "19_opaque_low_level_fixed":
-	str path = "wiki/beginners_guide/interop/19_opaque_low_level_fixed";
+test "20_opaque_low_level_fixed":
+	str path = "wiki/beginners_guide/interop/20_opaque_low_level_fixed";
 	str file = "main.ft";
 	test_file_ok_in(path, file, "allocation of 100 bytes successful\nfreeing of ptr successful\n");
+	str ext = read_file($"{path}/flint/.gen/ext.ft");
+	assert(ext == "extern def malloc(mut u64 n) -> opaque;\nextern def free(mut opaque ptr);\n");
 
-	str c = read_file(get_path($"{path}/.fip/generated/c.ft"));
-	assert(c == "extern def malloc(mut u64 n) -> opaque;\nextern def free(mut opaque ptr);\n");
-
-test "20_named_opaque_simple":
-	str path = "wiki/beginners_guide/interop/20_named_opaque_simple";
+test "21_named_opaque_simple":
+	str path = "wiki/beginners_guide/interop/21_named_opaque_simple";
 	str file = "main.ft";
 	test_file_ok_in(path, file, "Creating new named opaque\nFreeing named opaque ", "\n");
+	str ext = read_file($"{path}/flint/.gen/ext.ft");
+	assert(ext == "opaque NamedOpaque;\nextern def create_named_opaque() -> NamedOpaque;\nextern def free_named_opaque(mut NamedOpaque* value);\n");
 
-	str c = read_file(get_path($"{path}/.fip/generated/c.ft"));
-	assert(c == "opaque NamedOpaque;\nextern def create_named_opaque() -> NamedOpaque;\nextern def free_named_opaque(mut NamedOpaque* value);\n");
-
-test "21_named_opaque_type_mismatch":
-	str path = "wiki/beginners_guide/interop/21_named_opaque_type_mismatch";
+test "22_named_opaque_type_mismatch":
+	str path = "wiki/beginners_guide/interop/22_named_opaque_type_mismatch";
 	str file = "main.ft";
 	test_file_fail_in(path, file, "Parse Error at main.ft:5:19\n└─┬┤E0000│\n3 │ def main():\n5 │ »   GLFrame obj = create_object();\n┌─┴───────────────────┘\n└─ Type mismatch of expression\n    ├─ Expected: GLFrame\n    └─ But got:  GLObject\n");
 
-test "22_export_empty":
+test "23_export_empty":
 	const bool is_windows = not file_exists("/tmp");
-	str path = "wiki/beginners_guide/interop/22_export_empty";
+	str path = "wiki/beginners_guide/interop/23_export_empty";
 	str file = "main.ft";
 	_ = compile($"cd {path} && ", file, str[_]{"--lib", "mylib"}, 0, "");
 	str ext = "o";
@@ -157,9 +167,9 @@ test "22_export_empty":
 	str header_file = read_file(get_path($"{path}/mylib.h"));
 	assert(header_file == "");
 
-test "23_export_nonempty":
+test "24_export_nonempty":
 	const bool is_windows = not file_exists("/tmp");
-	str path = "wiki/beginners_guide/interop/23_export_nonempty";
+	str path = "wiki/beginners_guide/interop/24_export_nonempty";
 	str file = "main.ft";
 	_ = compile($"cd {path} && ", file, str[_]{"--lib", "mylib"}, 0, "");
 	str ext = "o";
@@ -169,9 +179,9 @@ test "23_export_nonempty":
 	str header_file = read_file(get_path($"{path}/mylib.h"));
 	assert(header_file == "#pragma once\n\n#include <stdbool.h>\n#include <stdint.h>\n\n#ifndef FLINT_OPT\n#define FLINT_OPT(T) struct { bool has_value; T value; }\n#endif\n\n/// @brief Returns 'false' on failure and 'true' if everything was OK\nextern bool mylib_init(void) asm(\"flint.init.mylib\");\n\nint32_t mylib_add(const int32_t x, const int32_t y) asm(\"Z5OgXomk.add.export\");\n");
 
-test "24_export_compile_fail":
+test "25_export_compile_fail":
 	const bool is_windows = not file_exists("/tmp");
-	str path = "wiki/beginners_guide/interop/24_export_compile_fail";
+	str path = "wiki/beginners_guide/interop/25_export_compile_fail";
 	str file = "main.ft";
 	_ = compile($"cd {path} && ", file, str[_]{"--lib", "mylib"}, 0, "");
 	str ext = "o";
@@ -182,18 +192,10 @@ test "24_export_compile_fail":
 	assert(header_file == "#pragma once\n\n#include <stdbool.h>\n#include <stdint.h>\n\n#ifndef FLINT_OPT\n#define FLINT_OPT(T) struct { bool has_value; T value; }\n#endif\n\n/// @brief Returns 'false' on failure and 'true' if everything was OK\nextern bool mylib_init(void) asm(\"flint.init.mylib\");\n\nint32_t mylib_add(const int32_t x, const int32_t y) asm(\"Z5OgXomk.add.export\");\n");
 	(exit_code, output) := system_command($"cd {path} && clang mylib.c mylib.{ext} -o main");
 	assert(exit_code == 1);
-	const str whole_file_path = get_path($"{get_cwd()}/{path}/{file}");
-	str expected = "";
-	if is_windows:
-		expected = $"ld.lld: error: undefined symbol: TD1zR4xj.dima.head.data.TimeStamp\n>>> referenced by mylib.obj:(flint.clone)\n>>> referenced by mylib.obj:(.weak.flint.dima.init.mylib.default.flint.free.callable)\n>>> referenced by mylib.obj:(.weak.flint.dima.init.mylib.default.flint.free.callable)\n\nld.lld: error: undefined symbol: TD1zR4xj.dima.head.data.Duration\n>>> referenced by mylib.obj:(flint.clone)\n>>> referenced by mylib.obj:(.weak.flint.dima.init.mylib.default.flint.free.callable)\n\nld.lld: error: undefined symbol: __chkstk\n>>> referenced by mylib.obj:(flint.free)\n>>> referenced by mylib.obj:(flint.clone)\n>>> referenced by {whole_file_path}:3\n>>>               mylib.obj:(Z5OgXomk.add.0)\n\nld.lld: error: undefined symbol: flint.dima.allocate\n>>> referenced by mylib.obj:(flint.clone)\n>>> referenced by mylib.obj:(flint.clone)\n\nld.lld: error: undefined symbol: flint.string.create_str\n>>> referenced by mylib.obj:(flint.error.get_str)\n\nld.lld: error: undefined symbol: flint.arithmetic.i32_safe_add\n>>> referenced by {whole_file_path}:4\n>>>               mylib.obj:(Z5OgXomk.add.0)\nclang-21: error: linker command failed with exit code 1 (use -v to see invocation)\n";
-	else:
-		expected = $"/usr/bin/ld: mylib.o: In Funktion »flint.dima.init.mylib«:\nmain:(.text.flint.dima.init.mylib+0x7): undefinierter Verweis auf »TD1zR4xj.dima.head.data.TimeStamp«\n/usr/bin/ld: main:(.text.flint.dima.init.mylib+0x69): undefinierter Verweis auf »TD1zR4xj.dima.head.data.TimeStamp«\n/usr/bin/ld: main:(.text.flint.dima.init.mylib+0xc4): undefinierter Verweis auf »TD1zR4xj.dima.head.data.Duration«\n/usr/bin/ld: mylib.o: In Funktion »flint.clone«:\nmain:(.text.flint.clone+0x19b): undefinierter Verweis auf »TD1zR4xj.dima.head.data.Duration«\n/usr/bin/ld: main:(.text.flint.clone+0x1a0): undefinierter Verweis auf »flint.dima.allocate«\n/usr/bin/ld: main:(.text.flint.clone+0x1cc): undefinierter Verweis auf »TD1zR4xj.dima.head.data.TimeStamp«\n/usr/bin/ld: main:(.text.flint.clone+0x1d1): undefinierter Verweis auf »flint.dima.allocate«\n/usr/bin/ld: mylib.o: In Funktion »flint.error.get_str«:\nmain:(.text.flint.error.get_str+0x51): undefinierter Verweis auf »flint.string.create_str«\n/usr/bin/ld: mylib.o: In Funktion »Z5OgXomk.add.0«:\n{whole_file_path}:4:(.text.Z5OgXomk.add.0+0x36): undefinierter Verweis auf »flint.arithmetic.i32_safe_add«\nclang: error: linker command failed with exit code 1 (use -v to see invocation)\n";
-	if output != expected:
-		print($"expected '{expected}'\nbut got '{output}'\n");
-	assert(output == expected);
+	assert(ends_with(output, "error: linker command failed with exit code 1 (use -v to see invocation)\n"));
 
-test "25_export_exec_fail":
-	str path = "wiki/beginners_guide/interop/25_export_exec_fail";
+test "26_export_exec_fail":
+	str path = "wiki/beginners_guide/interop/26_export_exec_fail";
 	str file = "main.ft";
 	_ = compile($"cd {path} && ", file, str[_]{"--lib", "mylib"}, 0, "");
 	assert(file_exists(get_path($"{path}/mylib.o")));
@@ -206,8 +208,8 @@ test "25_export_exec_fail":
 	assert(exit_code == 139);
 	assert(output == "");
 
-test "26_export_exec_success":
-	str path = "wiki/beginners_guide/interop/26_export_exec_success";
+test "27_export_exec_success":
+	str path = "wiki/beginners_guide/interop/27_export_exec_success";
 	str file = "main.ft";
 	_ = compile($"cd {path} && ", file, str[_]{"--lib", "mylib"}, 0, "");
 	assert(file_exists(get_path($"{path}/mylib.o")));

@@ -96,10 +96,27 @@ def compile_v(str? pre_command, str file, str[] flags, i32 expected_exit_code, s
 def starts_with(str string, str check) -> bool:
 	if string.length < check.length:
 		return false;
-	const bool is_ok = string[..check.length] == check;
+	const str start_slice = string[..check.len];
+	const bool is_ok = start_slice == check;
 	if not is_ok:
-		print($"expected:\n{check}\n");
-		print($"but got:\n{string}\n");
+		print($"expected start:\n'{check}'\n");
+		print($"but got:\n'{start_slice}'\n");
+		print("\n");
+	return is_ok;
+
+/// @brief Checks whether a given string ends with the given other string
+///
+/// @param `string` The string to check
+/// @param `check` The string with which the other string may end with
+/// @return `bool` Whether the `string` ends with `check`
+def ends_with(str string, str check) -> bool:
+	if string.length < check.length:
+		return false;
+	const str end_slice = string[(string.len - check.len)..];
+	const bool is_ok = end_slice == check;
+	if not is_ok:
+		print($"expected end:\n'{check}'\n");
+		print($"but got:\n'{end_slice}'\n");
 		print("\n");
 	return is_ok;
 
@@ -294,7 +311,7 @@ def test_file_fail(str file, str expected_output):
 	str? output = compile_v(none, file, str[_]{"--no-colors"}, 1, none);
 	const bool ok = starts_with(output!, expected_output);
 	if not ok:
-		print($"Unexpected output: {output!}\n");
+		print($"Unexpected output: '{output!}'\n");
 	assert(ok);
 
 /// @brief Executes a given command inside a subdirectory and expects a given output
@@ -308,7 +325,7 @@ def test_file_fail_in(str path, str file, str expected_output):
 	str? output = compile_v($"cd {normalized_path} && ", file, str[_]{"--no-colors"}, 1, none);
 	const bool ok = starts_with(output!, expected_output);
 	if not ok:
-		print($"Unexpected output: {output!}\n");
+		print($"Unexpected output: '{output!}'\n");
 	assert(ok);
 
 /// @brief Executes a given command inside a subdirectory and expects a given output
@@ -336,6 +353,24 @@ def test_file_fail_in(u32 n, str path, str file, str expected_output):
 	const bool ok = starts_with(output[start_idx..], expected_output);
 	if not ok:
 		print($"Unexpected output: {output[start_idx..]}\n");
+	assert(ok);
+
+/// @brief Executes a given command inside a subdirectory and expects a given output
+///
+/// @param `path` The path in which to execute the command
+/// @param `file` The file to compile
+/// @param `expected_start` The expected output start of the failing compilation
+/// @param `expected_end` The expected output end of the failing compilation
+def test_file_fail_in(str path, str file, str expected_start, str expected_end):
+	cwd := get_cwd();
+	normalized_path := get_path($"{cwd}/{path}");
+	str? output = compile_v($"cd {normalized_path} && ", file, str[_]{"--no-colors"}, 1, none);
+	const bool ok =
+		expected_start.len + expected_end.len > output!.len and
+		starts_with(output!, expected_start) and
+		ends_with(output!, expected_end);
+	if not ok:
+		print($"Unexpected output: {output!}\n");
 	assert(ok);
 
 /// @brief Tries to compile the given file, expecting compilation to succeed but the

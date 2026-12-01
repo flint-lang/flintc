@@ -1,4 +1,0 @@
-[c]
-headers = ["hello.c"]
-sources = ["hello.c"]
-command = ["gcc", "-c", "__SOURCES__", "-o", "__OUTPUT__"]
