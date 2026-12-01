@@ -230,7 +230,7 @@ test "0294":
 test "0295":
 	str path = "regression/0251-0300/0295";
 	str file = "main.ft";
-	test_file_fail_in(1, path, file, "ld.lld: error: undefined symbol: hello\n>>> referenced by main.ft:8\n>>>               main.o:(_main)\n\nld.lld: error: undefined symbol: add\n>>> referenced by main.ft:9\n>>>               main.o:(_main)\n>>> did you mean: fadd\n");
+	test_file_fail_in(u32(1), path, file, "ld.lld: error: undefined symbol: hello\n>>> referenced by main.ft:8\n>>>               main.o:(_main)\n\nld.lld: error: undefined symbol: add\n>>> referenced by main.ft:9\n>>>               main.o:(_main)\n>>> did you mean: fadd\n");
 
 test "0296":
 	str path = "regression/0251-0300/0296";
