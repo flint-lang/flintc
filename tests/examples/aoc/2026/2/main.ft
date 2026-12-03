@@ -1,0 +1,48 @@
+use Core.assert
+use Core.filesystem
+use Core.parse
+use Core.print
+
+def main():
+	str program = read_file("input.txt");
+	const u64 end = program.len - 1;
+	assert(program[end] == '\n');
+
+	str pattern = "roygbv";
+	u32 part_1 = 0;
+	for (i, cmd) in program[0..end]:
+		// If we already are on the correct pattern we travel 6
+		if cmd == pattern[part_1 % 6]:
+			part_1 += 6;
+			continue;
+
+		// Else we search for the next pattern
+		part_1++;
+		while cmd != pattern[part_1 % 6]:
+			part_1++;
+
+	u32 part_2 = 0;
+	u32 curr = 0;
+	for (i, _) in 0..end:
+		// The slice is the remaining program
+		str slice = program[i..end];
+
+		// Find the next best available option with the highest distance
+		// 'next' is: (the distance, the idx of the value in the slice)
+		u32x2 next = 0;
+		for (j, possible) in slice:
+			for (distance, k) in curr..(curr + 6):
+				u8 this = pattern[k % 6];
+				if this == possible:
+					if distance == 0 and next.x != 6:
+						next = u32x2{6, u32(j)};
+					else if distance > next.x:
+						next = u32x2{u32(distance), u32(j)};
+
+		// Swap the current program position with the next "selected" move to make that move unavailable in the next iteration
+		curr = (curr + next.x) % 6;
+		part_2 += next.x;
+		program.[i, i + next.y] = program.[i + next.y, i];
+
+	print($"part_1: {part_1}\n");
+	print($"part_2: {part_2}\n");
