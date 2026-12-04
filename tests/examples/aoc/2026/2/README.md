@@ -1,4 +1,4 @@
-# Day 1: Fulminating Farmland
+# Day 2: Fulminating Farmland
 
 ## Part 1
 
