@@ -1,0 +1,99 @@
+use Core.assert
+use Core.filesystem
+use Core.print
+
+def part_1(u64 X, u64 Y, bool[,] present) -> u64:
+	u64 result = 0;
+	for (y0, _) in 0..(Y - 1):
+		for (x0, _) in 0..(X - 1):
+			// Start point, left upper. Only advance further if there is a '#' present here
+			if not present[x0, y0]:
+				continue;
+			// There is a '#' here so its possible that this is a left upper corner of the rectangle
+			for (xd, x1) in (x0 + 1)..X:
+				if not present[x1, y0]:
+					continue;
+				// There is a '#' here so its possible that this is a right upper corner of the rectangle
+				for (yd, y1) in (y0 + 1)..Y:
+					if xd != yd:
+						// Not a square, skip
+						continue;
+					if not present[x0, y1] or not present[x1, y1]:
+						// There is no '#' at the left lower or right lower corner of the rectangle
+						continue;
+					// There are '#' at all 4 corners of the rectangle
+					result++;
+	return result;
+
+def part_2(u64 X, u64 Y, bool[,] present) -> u64:
+	// Collect all tree coordinates
+	u64 tree_count = 0;
+	for (y, _) in 0..Y:
+		for (x, _) in 0..X:
+			if present[x, y]:
+				tree_count++;
+
+	u64x2[] trees = u64x2[tree_count](_);
+
+	u64 idx = 0;
+	for (y, _) in 0..Y:
+		for (x, _) in 0..X:
+			if present[x, y]:
+				trees[idx] = (x, y);
+				idx++;
+
+	// Check every unordered pair of trees as a possible diagonal
+	u64 diagonal_hits = 0;
+	for (i, _) in 0..tree_count:
+		for (_, j) in (i + 1)..tree_count:
+			p0 := i64x2(trees[i]);
+			p1 := i64x2(trees[j]);
+			diff := p1 - p0;
+
+			// Calculate the other two corners, multiplied by 2
+			d_inv_1 := i64x2{-diff.y, diff.x};
+			i64x2 r_num = p0 + p1 + d_inv_1;
+
+			d_inv_2 := i64x2{diff.y, -diff.x};
+			i64x2 s_num = p0 + p1 + d_inv_2;
+
+			// All corners must have integer coordinates
+			if r_num % 2 != (0, 0):
+				continue;
+			if s_num % 2 != (0, 0):
+				continue;
+
+			i64x2 r = r_num / 2;
+			i64x2 s = s_num / 2;
+
+			// Both corners must be inside the map
+			if r.x < 0 or r.y < 0 or r.x >= i64(X) or r.y >= i64(Y):
+				continue;
+			if s.x < 0 or s.y < 0 or s.x >= i64(X) or s.y >= i64(Y):
+				continue;
+
+			// Both remaining corners must contain trees
+			if not present[u64(r.x), u64(r.y)]:
+				continue;
+			if not present[u64(s.x), u64(s.y)]:
+				continue;
+
+			diagonal_hits++;
+
+	// Every square has two diagonals, so it was counted twice
+	return diagonal_hits / 2;
+
+def main():
+	str[] lines = read_lines("input.txt");
+	assert(lines.len > 0);
+	(X, Y) := (lines[0].len, lines.len);
+	assert(X > 1);
+	assert(Y > 1);
+
+	bool[,] present = bool[X, Y](false);
+	for (y, _) in 0..Y:
+		for (x, _) in 0..X:
+			present[x, y] = lines[y][x] == '#';
+
+	print($"part_1: {part_1(X, Y, present)}\n");
+	print($"part_2: {part_2(X, Y, present)}\n");
