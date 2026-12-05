@@ -5927,7 +5927,7 @@ std::optional<llvm::Value *> Generator::Expression::generate_binary_op_scalar( /
                 return overflow_mode == ArithmeticOverflowMode::UNSAFE //
                     ? builder.CreateURem(lhs, rhs, "urem_res")         //
                     : builder.CreateCall(Module::Arithmetic::arithmetic_functions.at(type_str + "_safe_mod"), {lhs, rhs}, "safe_umod_res");
-            } else if (type_str == "i8" || type_str == "u16" || type_str == "i32" || type_str == "i64") {
+            } else if (type_str == "i8" || type_str == "i16" || type_str == "i32" || type_str == "i64") {
                 return overflow_mode == ArithmeticOverflowMode::UNSAFE //
                     ? builder.CreateSRem(lhs, rhs, "srem_res")         //
                     : builder.CreateCall(Module::Arithmetic::arithmetic_functions.at(type_str + "_safe_mod"), {lhs, rhs}, "safe_smod_res");
@@ -6524,6 +6524,20 @@ std::optional<llvm::Value *> Generator::Expression::generate_binary_op_vector( /
                 return std::nullopt;
             }
             return builder.CreateCall(Module::Arithmetic::arithmetic_functions.at(type_str + "_safe_div"), {lhs, rhs}, "safe_div_res");
+            break;
+        case TOK_MOD:
+            if (is_float) {
+                return builder.CreateFRem(lhs, rhs, "vec_mod");
+            }
+            if (is_signed) {
+                return overflow_mode == ArithmeticOverflowMode::UNSAFE //
+                    ? builder.CreateSRem(lhs, rhs, "srem_res")         //
+                    : builder.CreateCall(Module::Arithmetic::arithmetic_functions.at(type_str + "_safe_mod"), {lhs, rhs}, "safe_smod_res");
+            } else {
+                return overflow_mode == ArithmeticOverflowMode::UNSAFE //
+                    ? builder.CreateURem(lhs, rhs, "urem_res")         //
+                    : builder.CreateCall(Module::Arithmetic::arithmetic_functions.at(type_str + "_safe_mod"), {lhs, rhs}, "safe_umod_res");
+            }
             break;
         case TOK_LESS: {
             llvm::Value *cmp_result;

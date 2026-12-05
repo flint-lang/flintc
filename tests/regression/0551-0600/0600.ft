@@ -1,0 +1,6 @@
+use Core.print
+
+def main():
+	i32x2 v = (11, 20);
+	i32x2 mod = v % 2;
+	print($"{v} % 2 = {mod}\n");

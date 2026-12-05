@@ -3914,6 +3914,26 @@ class Generator {
                 const std::string &name               //
             );
 
+            /// @function `generate_int_vector_safe_mod`
+            /// @brief Creates a safe mod of two integer vector types
+            ///
+            /// @param `builder` The LLVM IRBuilder
+            /// @param `module` The LLVM Module the `iMxN_safe_mod` function will be generated in
+            /// @param `only_declarations` Whether to actually generate the function or to only generate the declaration for it
+            /// @param `vector_int_type` The vector type to generate the function for
+            /// @param `vector_width` The width of the vector
+            /// @param `name` The name of the generated function (The name of the vector-type, e.g. 'u32x3' or 'u64x2' for example)
+            /// @param `is_signed` Whether the given vector int type is signed
+            static void generate_int_vector_safe_mod( //
+                llvm::IRBuilder<> *builder,           //
+                llvm::Module *module,                 //
+                const bool only_declarations,         //
+                llvm::VectorType *vector_int_type,    //
+                const unsigned int vector_width,      //
+                const std::string &name,              //
+                const bool is_signed                  //
+            );
+
             /// @function `generate_uint_vector_safe_add`
             /// @brief Creates a safe addition of two unsigned integer vector types
             ///

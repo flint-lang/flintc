@@ -8,229 +8,52 @@ void Generator::Module::Arithmetic::generate_arithmetic_functions( //
     llvm::Module *module,                                          //
     const bool only_declarations                                   //
 ) {
-    llvm::IntegerType *i8_type = llvm::Type::getInt8Ty(context);
-    llvm::IntegerType *i16_type = llvm::Type::getInt16Ty(context);
-    llvm::IntegerType *i32_type = llvm::Type::getInt32Ty(context);
-    llvm::IntegerType *i64_type = llvm::Type::getInt64Ty(context);
-    // Generate no arithmetic functions for the unsafe mode, as they are never called in unsafe mode annyway
     if (overflow_mode != ArithmeticOverflowMode::UNSAFE) {
-        // u8 functions
-        generate_uint_safe_add(builder, module, only_declarations, i8_type, "u8");
-        generate_uint_safe_sub(builder, module, only_declarations, i8_type, "u8");
-        generate_uint_safe_mul(builder, module, only_declarations, i8_type, "u8");
-        generate_uint_safe_div(builder, module, only_declarations, i8_type, "u8");
-        generate_int_safe_mod(builder, module, only_declarations, i8_type, "u8", false);
-        // u16 functions
-        generate_uint_safe_add(builder, module, only_declarations, i16_type, "u16");
-        generate_uint_safe_sub(builder, module, only_declarations, i16_type, "u16");
-        generate_uint_safe_mul(builder, module, only_declarations, i16_type, "u16");
-        generate_uint_safe_div(builder, module, only_declarations, i16_type, "u16");
-        generate_int_safe_mod(builder, module, only_declarations, i16_type, "u16", false);
-        // u32 functions
-        generate_uint_safe_add(builder, module, only_declarations, i32_type, "u32");
-        generate_uint_safe_sub(builder, module, only_declarations, i32_type, "u32");
-        generate_uint_safe_mul(builder, module, only_declarations, i32_type, "u32");
-        generate_uint_safe_div(builder, module, only_declarations, i32_type, "u32");
-        generate_int_safe_mod(builder, module, only_declarations, i32_type, "u32", false);
-        // u64 functions
-        generate_uint_safe_add(builder, module, only_declarations, i64_type, "u64");
-        generate_uint_safe_sub(builder, module, only_declarations, i64_type, "u64");
-        generate_uint_safe_mul(builder, module, only_declarations, i64_type, "u64");
-        generate_uint_safe_div(builder, module, only_declarations, i64_type, "u64");
-        generate_int_safe_mod(builder, module, only_declarations, i64_type, "u64", false);
-        // i8 functions
-        generate_int_safe_add(builder, module, only_declarations, i8_type, "i8");
-        generate_int_safe_sub(builder, module, only_declarations, i8_type, "i8");
-        generate_int_safe_mul(builder, module, only_declarations, i8_type, "i8");
-        generate_int_safe_div(builder, module, only_declarations, i8_type, "i8");
-        generate_int_safe_mod(builder, module, only_declarations, i8_type, "i8", true);
-        // i16 functions
-        generate_int_safe_add(builder, module, only_declarations, i16_type, "i16");
-        generate_int_safe_sub(builder, module, only_declarations, i16_type, "i16");
-        generate_int_safe_mul(builder, module, only_declarations, i16_type, "i16");
-        generate_int_safe_div(builder, module, only_declarations, i16_type, "i16");
-        generate_int_safe_mod(builder, module, only_declarations, i16_type, "i16", true);
-        // i32 functions
-        generate_int_safe_add(builder, module, only_declarations, i32_type, "i32");
-        generate_int_safe_sub(builder, module, only_declarations, i32_type, "i32");
-        generate_int_safe_mul(builder, module, only_declarations, i32_type, "i32");
-        generate_int_safe_div(builder, module, only_declarations, i32_type, "i32");
-        generate_int_safe_mod(builder, module, only_declarations, i32_type, "i32", true);
-        // i64 functions
-        generate_int_safe_add(builder, module, only_declarations, i64_type, "i64");
-        generate_int_safe_sub(builder, module, only_declarations, i64_type, "i64");
-        generate_int_safe_mul(builder, module, only_declarations, i64_type, "i64");
-        generate_int_safe_div(builder, module, only_declarations, i64_type, "i64");
-        generate_int_safe_mod(builder, module, only_declarations, i64_type, "i64", true);
+        for (const size_t N : {8, 16, 32, 64}) {
+            llvm::IntegerType *const iN_type = llvm::Type::getIntNTy(context, N);
+            const std::string uN_str = "u" + std::to_string(N);
+            generate_uint_safe_add(builder, module, only_declarations, iN_type, uN_str);
+            generate_uint_safe_sub(builder, module, only_declarations, iN_type, uN_str);
+            generate_uint_safe_mul(builder, module, only_declarations, iN_type, uN_str);
+            generate_uint_safe_div(builder, module, only_declarations, iN_type, uN_str);
+            generate_int_safe_mod(builder, module, only_declarations, iN_type, uN_str, false);
 
-        // u8x2 functions
-        generate_uint_vector_safe_add(builder, module, only_declarations, llvm::VectorType::get(i8_type, 2, false), 2, "u8x2");
-        generate_uint_vector_safe_sub(builder, module, only_declarations, llvm::VectorType::get(i8_type, 2, false), 2, "u8x2");
-        generate_uint_vector_safe_mul(builder, module, only_declarations, llvm::VectorType::get(i8_type, 2, false), 2, "u8x2");
-        generate_uint_vector_safe_div(builder, module, only_declarations, llvm::VectorType::get(i8_type, 2, false), 2, "u8x2");
-        // u8x3 functions
-        generate_uint_vector_safe_add(builder, module, only_declarations, llvm::VectorType::get(i8_type, 3, false), 3, "u8x3");
-        generate_uint_vector_safe_sub(builder, module, only_declarations, llvm::VectorType::get(i8_type, 3, false), 3, "u8x3");
-        generate_uint_vector_safe_mul(builder, module, only_declarations, llvm::VectorType::get(i8_type, 3, false), 3, "u8x3");
-        generate_uint_vector_safe_div(builder, module, only_declarations, llvm::VectorType::get(i8_type, 3, false), 3, "u8x3");
-        // u8x4 functions
-        generate_uint_vector_safe_add(builder, module, only_declarations, llvm::VectorType::get(i8_type, 4, false), 4, "u8x4");
-        generate_uint_vector_safe_sub(builder, module, only_declarations, llvm::VectorType::get(i8_type, 4, false), 4, "u8x4");
-        generate_uint_vector_safe_mul(builder, module, only_declarations, llvm::VectorType::get(i8_type, 4, false), 4, "u8x4");
-        generate_uint_vector_safe_div(builder, module, only_declarations, llvm::VectorType::get(i8_type, 4, false), 4, "u8x4");
-        // u8x8 functions
-        generate_uint_vector_safe_add(builder, module, only_declarations, llvm::VectorType::get(i8_type, 8, false), 8, "u8x8");
-        generate_uint_vector_safe_sub(builder, module, only_declarations, llvm::VectorType::get(i8_type, 8, false), 8, "u8x8");
-        generate_uint_vector_safe_mul(builder, module, only_declarations, llvm::VectorType::get(i8_type, 8, false), 8, "u8x8");
-        generate_uint_vector_safe_div(builder, module, only_declarations, llvm::VectorType::get(i8_type, 8, false), 8, "u8x8");
+            const std::string iN_str = "i" + std::to_string(N);
+            generate_int_safe_add(builder, module, only_declarations, iN_type, iN_str);
+            generate_int_safe_sub(builder, module, only_declarations, iN_type, iN_str);
+            generate_int_safe_mul(builder, module, only_declarations, iN_type, iN_str);
+            generate_int_safe_div(builder, module, only_declarations, iN_type, iN_str);
+            generate_int_safe_mod(builder, module, only_declarations, iN_type, iN_str, true);
 
-        // u16x2 functions
-        generate_uint_vector_safe_add(builder, module, only_declarations, llvm::VectorType::get(i16_type, 2, false), 2, "u16x2");
-        generate_uint_vector_safe_sub(builder, module, only_declarations, llvm::VectorType::get(i16_type, 2, false), 2, "u16x2");
-        generate_uint_vector_safe_mul(builder, module, only_declarations, llvm::VectorType::get(i16_type, 2, false), 2, "u16x2");
-        generate_uint_vector_safe_div(builder, module, only_declarations, llvm::VectorType::get(i16_type, 2, false), 2, "u16x2");
-        // u16x3 functions
-        generate_uint_vector_safe_add(builder, module, only_declarations, llvm::VectorType::get(i16_type, 3, false), 3, "u16x3");
-        generate_uint_vector_safe_sub(builder, module, only_declarations, llvm::VectorType::get(i16_type, 3, false), 3, "u16x3");
-        generate_uint_vector_safe_mul(builder, module, only_declarations, llvm::VectorType::get(i16_type, 3, false), 3, "u16x3");
-        generate_uint_vector_safe_div(builder, module, only_declarations, llvm::VectorType::get(i16_type, 3, false), 3, "u16x3");
-        // u16x4 functions
-        generate_uint_vector_safe_add(builder, module, only_declarations, llvm::VectorType::get(i16_type, 4, false), 4, "u16x4");
-        generate_uint_vector_safe_sub(builder, module, only_declarations, llvm::VectorType::get(i16_type, 4, false), 4, "u16x4");
-        generate_uint_vector_safe_mul(builder, module, only_declarations, llvm::VectorType::get(i16_type, 4, false), 4, "u16x4");
-        generate_uint_vector_safe_div(builder, module, only_declarations, llvm::VectorType::get(i16_type, 4, false), 4, "u16x4");
-        // u16x8 functions
-        generate_uint_vector_safe_add(builder, module, only_declarations, llvm::VectorType::get(i16_type, 8, false), 8, "u16x8");
-        generate_uint_vector_safe_sub(builder, module, only_declarations, llvm::VectorType::get(i16_type, 8, false), 8, "u16x8");
-        generate_uint_vector_safe_mul(builder, module, only_declarations, llvm::VectorType::get(i16_type, 8, false), 8, "u16x8");
-        generate_uint_vector_safe_div(builder, module, only_declarations, llvm::VectorType::get(i16_type, 8, false), 8, "u16x8");
+            for (const size_t M : {2, 3, 4, 8}) {
+                // Skip 8-width vector functions for 64 bit types
+                if (N == 64 && M == 8) {
+                    continue;
+                }
+                llvm::VectorType *const iNxM_type = llvm::VectorType::get(iN_type, M, false);
+                const std::string uNxM_str = uN_str + "x" + std::to_string(M);
+                generate_uint_vector_safe_add(builder, module, only_declarations, iNxM_type, M, uNxM_str);
+                generate_uint_vector_safe_sub(builder, module, only_declarations, iNxM_type, M, uNxM_str);
+                generate_uint_vector_safe_mul(builder, module, only_declarations, iNxM_type, M, uNxM_str);
+                generate_uint_vector_safe_div(builder, module, only_declarations, iNxM_type, M, uNxM_str);
+                generate_int_vector_safe_mod(builder, module, only_declarations, iNxM_type, M, uNxM_str, false);
 
-        // u32x2 functions
-        generate_uint_vector_safe_add(builder, module, only_declarations, llvm::VectorType::get(i32_type, 2, false), 2, "u32x2");
-        generate_uint_vector_safe_sub(builder, module, only_declarations, llvm::VectorType::get(i32_type, 2, false), 2, "u32x2");
-        generate_uint_vector_safe_mul(builder, module, only_declarations, llvm::VectorType::get(i32_type, 2, false), 2, "u32x2");
-        generate_uint_vector_safe_div(builder, module, only_declarations, llvm::VectorType::get(i32_type, 2, false), 2, "u32x2");
-        // u32x3 functions
-        generate_uint_vector_safe_add(builder, module, only_declarations, llvm::VectorType::get(i32_type, 3, false), 3, "u32x3");
-        generate_uint_vector_safe_sub(builder, module, only_declarations, llvm::VectorType::get(i32_type, 3, false), 3, "u32x3");
-        generate_uint_vector_safe_mul(builder, module, only_declarations, llvm::VectorType::get(i32_type, 3, false), 3, "u32x3");
-        generate_uint_vector_safe_div(builder, module, only_declarations, llvm::VectorType::get(i32_type, 3, false), 3, "u32x3");
-        // u32x4 functions
-        generate_uint_vector_safe_add(builder, module, only_declarations, llvm::VectorType::get(i32_type, 4, false), 4, "u32x4");
-        generate_uint_vector_safe_sub(builder, module, only_declarations, llvm::VectorType::get(i32_type, 4, false), 4, "u32x4");
-        generate_uint_vector_safe_mul(builder, module, only_declarations, llvm::VectorType::get(i32_type, 4, false), 4, "u32x4");
-        generate_uint_vector_safe_div(builder, module, only_declarations, llvm::VectorType::get(i32_type, 4, false), 4, "u32x4");
-        // u32x8 functions
-        generate_uint_vector_safe_add(builder, module, only_declarations, llvm::VectorType::get(i32_type, 8, false), 8, "u32x8");
-        generate_uint_vector_safe_sub(builder, module, only_declarations, llvm::VectorType::get(i32_type, 8, false), 8, "u32x8");
-        generate_uint_vector_safe_mul(builder, module, only_declarations, llvm::VectorType::get(i32_type, 8, false), 8, "u32x8");
-        generate_uint_vector_safe_div(builder, module, only_declarations, llvm::VectorType::get(i32_type, 8, false), 8, "u32x8");
-
-        // u64x2 functions
-        generate_uint_vector_safe_add(builder, module, only_declarations, llvm::VectorType::get(i64_type, 2, false), 2, "u64x2");
-        generate_uint_vector_safe_sub(builder, module, only_declarations, llvm::VectorType::get(i64_type, 2, false), 2, "u64x2");
-        generate_uint_vector_safe_mul(builder, module, only_declarations, llvm::VectorType::get(i64_type, 2, false), 2, "u64x2");
-        generate_uint_vector_safe_div(builder, module, only_declarations, llvm::VectorType::get(i64_type, 2, false), 2, "u64x2");
-        // u64x3 functions
-        generate_uint_vector_safe_add(builder, module, only_declarations, llvm::VectorType::get(i64_type, 3, false), 3, "u64x3");
-        generate_uint_vector_safe_sub(builder, module, only_declarations, llvm::VectorType::get(i64_type, 3, false), 3, "u64x3");
-        generate_uint_vector_safe_mul(builder, module, only_declarations, llvm::VectorType::get(i64_type, 3, false), 3, "u64x3");
-        generate_uint_vector_safe_div(builder, module, only_declarations, llvm::VectorType::get(i64_type, 3, false), 3, "u64x3");
-        // u64x4 functions
-        generate_uint_vector_safe_add(builder, module, only_declarations, llvm::VectorType::get(i64_type, 4, false), 4, "u64x4");
-        generate_uint_vector_safe_sub(builder, module, only_declarations, llvm::VectorType::get(i64_type, 4, false), 4, "u64x4");
-        generate_uint_vector_safe_mul(builder, module, only_declarations, llvm::VectorType::get(i64_type, 4, false), 4, "u64x4");
-        generate_uint_vector_safe_div(builder, module, only_declarations, llvm::VectorType::get(i64_type, 4, false), 4, "u64x4");
-
-        // i8x2 functions
-        generate_int_vector_safe_add(builder, module, only_declarations, llvm::VectorType::get(i8_type, 2, false), 2, "i8x2");
-        generate_int_vector_safe_sub(builder, module, only_declarations, llvm::VectorType::get(i8_type, 2, false), 2, "i8x2");
-        generate_int_vector_safe_mul(builder, module, only_declarations, llvm::VectorType::get(i8_type, 2, false), 2, "i8x2");
-        generate_int_vector_safe_div(builder, module, only_declarations, llvm::VectorType::get(i8_type, 2, false), 2, "i8x2");
-        // i8x3 functions
-        generate_int_vector_safe_add(builder, module, only_declarations, llvm::VectorType::get(i8_type, 3, false), 3, "i8x3");
-        generate_int_vector_safe_sub(builder, module, only_declarations, llvm::VectorType::get(i8_type, 3, false), 3, "i8x3");
-        generate_int_vector_safe_mul(builder, module, only_declarations, llvm::VectorType::get(i8_type, 3, false), 3, "i8x3");
-        generate_int_vector_safe_div(builder, module, only_declarations, llvm::VectorType::get(i8_type, 3, false), 3, "i8x3");
-        // i8x4 functions
-        generate_int_vector_safe_add(builder, module, only_declarations, llvm::VectorType::get(i8_type, 4, false), 4, "i8x4");
-        generate_int_vector_safe_sub(builder, module, only_declarations, llvm::VectorType::get(i8_type, 4, false), 4, "i8x4");
-        generate_int_vector_safe_mul(builder, module, only_declarations, llvm::VectorType::get(i8_type, 4, false), 4, "i8x4");
-        generate_int_vector_safe_div(builder, module, only_declarations, llvm::VectorType::get(i8_type, 4, false), 4, "i8x4");
-        // i8x8 functions
-        generate_int_vector_safe_add(builder, module, only_declarations, llvm::VectorType::get(i8_type, 8, false), 8, "i8x8");
-        generate_int_vector_safe_sub(builder, module, only_declarations, llvm::VectorType::get(i8_type, 8, false), 8, "i8x8");
-        generate_int_vector_safe_mul(builder, module, only_declarations, llvm::VectorType::get(i8_type, 8, false), 8, "i8x8");
-        generate_int_vector_safe_div(builder, module, only_declarations, llvm::VectorType::get(i8_type, 8, false), 8, "i8x8");
-
-        // i16x2 functions
-        generate_int_vector_safe_add(builder, module, only_declarations, llvm::VectorType::get(i16_type, 2, false), 2, "i16x2");
-        generate_int_vector_safe_sub(builder, module, only_declarations, llvm::VectorType::get(i16_type, 2, false), 2, "i16x2");
-        generate_int_vector_safe_mul(builder, module, only_declarations, llvm::VectorType::get(i16_type, 2, false), 2, "i16x2");
-        generate_int_vector_safe_div(builder, module, only_declarations, llvm::VectorType::get(i16_type, 2, false), 2, "i16x2");
-        // i16x3 functions
-        generate_int_vector_safe_add(builder, module, only_declarations, llvm::VectorType::get(i16_type, 3, false), 3, "i16x3");
-        generate_int_vector_safe_sub(builder, module, only_declarations, llvm::VectorType::get(i16_type, 3, false), 3, "i16x3");
-        generate_int_vector_safe_mul(builder, module, only_declarations, llvm::VectorType::get(i16_type, 3, false), 3, "i16x3");
-        generate_int_vector_safe_div(builder, module, only_declarations, llvm::VectorType::get(i16_type, 3, false), 3, "i16x3");
-        // i16x4 functions
-        generate_int_vector_safe_add(builder, module, only_declarations, llvm::VectorType::get(i16_type, 4, false), 4, "i16x4");
-        generate_int_vector_safe_sub(builder, module, only_declarations, llvm::VectorType::get(i16_type, 4, false), 4, "i16x4");
-        generate_int_vector_safe_mul(builder, module, only_declarations, llvm::VectorType::get(i16_type, 4, false), 4, "i16x4");
-        generate_int_vector_safe_div(builder, module, only_declarations, llvm::VectorType::get(i16_type, 4, false), 4, "i16x4");
-        // i16x8 functions
-        generate_int_vector_safe_add(builder, module, only_declarations, llvm::VectorType::get(i16_type, 8, false), 8, "i16x8");
-        generate_int_vector_safe_sub(builder, module, only_declarations, llvm::VectorType::get(i16_type, 8, false), 8, "i16x8");
-        generate_int_vector_safe_mul(builder, module, only_declarations, llvm::VectorType::get(i16_type, 8, false), 8, "i16x8");
-        generate_int_vector_safe_div(builder, module, only_declarations, llvm::VectorType::get(i16_type, 8, false), 8, "i16x8");
-
-        // i32x2 functions
-        generate_int_vector_safe_add(builder, module, only_declarations, llvm::VectorType::get(i32_type, 2, false), 2, "i32x2");
-        generate_int_vector_safe_sub(builder, module, only_declarations, llvm::VectorType::get(i32_type, 2, false), 2, "i32x2");
-        generate_int_vector_safe_mul(builder, module, only_declarations, llvm::VectorType::get(i32_type, 2, false), 2, "i32x2");
-        generate_int_vector_safe_div(builder, module, only_declarations, llvm::VectorType::get(i32_type, 2, false), 2, "i32x2");
-        // i32x3 functions
-        generate_int_vector_safe_add(builder, module, only_declarations, llvm::VectorType::get(i32_type, 3, false), 3, "i32x3");
-        generate_int_vector_safe_sub(builder, module, only_declarations, llvm::VectorType::get(i32_type, 3, false), 3, "i32x3");
-        generate_int_vector_safe_mul(builder, module, only_declarations, llvm::VectorType::get(i32_type, 3, false), 3, "i32x3");
-        generate_int_vector_safe_div(builder, module, only_declarations, llvm::VectorType::get(i32_type, 3, false), 3, "i32x3");
-        // i32x4 functions
-        generate_int_vector_safe_add(builder, module, only_declarations, llvm::VectorType::get(i32_type, 4, false), 4, "i32x4");
-        generate_int_vector_safe_sub(builder, module, only_declarations, llvm::VectorType::get(i32_type, 4, false), 4, "i32x4");
-        generate_int_vector_safe_mul(builder, module, only_declarations, llvm::VectorType::get(i32_type, 4, false), 4, "i32x4");
-        generate_int_vector_safe_div(builder, module, only_declarations, llvm::VectorType::get(i32_type, 4, false), 4, "i32x4");
-        // i32x8 functions
-        generate_int_vector_safe_add(builder, module, only_declarations, llvm::VectorType::get(i32_type, 8, false), 8, "i32x8");
-        generate_int_vector_safe_sub(builder, module, only_declarations, llvm::VectorType::get(i32_type, 8, false), 8, "i32x8");
-        generate_int_vector_safe_mul(builder, module, only_declarations, llvm::VectorType::get(i32_type, 8, false), 8, "i32x8");
-        generate_int_vector_safe_div(builder, module, only_declarations, llvm::VectorType::get(i32_type, 8, false), 8, "i32x8");
-
-        // i64x2 functions
-        generate_int_vector_safe_add(builder, module, only_declarations, llvm::VectorType::get(i64_type, 2, false), 2, "i64x2");
-        generate_int_vector_safe_sub(builder, module, only_declarations, llvm::VectorType::get(i64_type, 2, false), 2, "i64x2");
-        generate_int_vector_safe_mul(builder, module, only_declarations, llvm::VectorType::get(i64_type, 2, false), 2, "i64x2");
-        generate_int_vector_safe_div(builder, module, only_declarations, llvm::VectorType::get(i64_type, 2, false), 2, "i64x2");
-        // i64x3 functions
-        generate_int_vector_safe_add(builder, module, only_declarations, llvm::VectorType::get(i64_type, 3, false), 3, "i64x3");
-        generate_int_vector_safe_sub(builder, module, only_declarations, llvm::VectorType::get(i64_type, 3, false), 3, "i64x3");
-        generate_int_vector_safe_mul(builder, module, only_declarations, llvm::VectorType::get(i64_type, 3, false), 3, "i64x3");
-        generate_int_vector_safe_div(builder, module, only_declarations, llvm::VectorType::get(i64_type, 3, false), 3, "i64x3");
-        // i64x4 functions
-        generate_int_vector_safe_add(builder, module, only_declarations, llvm::VectorType::get(i64_type, 4, false), 4, "i64x4");
-        generate_int_vector_safe_sub(builder, module, only_declarations, llvm::VectorType::get(i64_type, 4, false), 4, "i64x4");
-        generate_int_vector_safe_mul(builder, module, only_declarations, llvm::VectorType::get(i64_type, 4, false), 4, "i64x4");
-        generate_int_vector_safe_div(builder, module, only_declarations, llvm::VectorType::get(i64_type, 4, false), 4, "i64x4");
+                const std::string iNxM_str = iN_str + "x" + std::to_string(M);
+                generate_int_vector_safe_add(builder, module, only_declarations, iNxM_type, M, iNxM_str);
+                generate_int_vector_safe_sub(builder, module, only_declarations, iNxM_type, M, iNxM_str);
+                generate_int_vector_safe_mul(builder, module, only_declarations, iNxM_type, M, iNxM_str);
+                generate_int_vector_safe_div(builder, module, only_declarations, iNxM_type, M, iNxM_str);
+                generate_int_vector_safe_mod(builder, module, only_declarations, iNxM_type, M, iNxM_str, true);
+            }
+        }
     }
 
     // Generate the pow functions at the very end, because they depend on the safe mult and div functions if not in unsafe mode
-    generate_pow_function(builder, module, only_declarations, i8_type, false);
-    generate_pow_function(builder, module, only_declarations, i8_type, true);
-    generate_pow_function(builder, module, only_declarations, i16_type, false);
-    generate_pow_function(builder, module, only_declarations, i16_type, true);
-    generate_pow_function(builder, module, only_declarations, i32_type, false);
-    generate_pow_function(builder, module, only_declarations, i32_type, true);
-    generate_pow_function(builder, module, only_declarations, i64_type, false);
-    generate_pow_function(builder, module, only_declarations, i64_type, true);
+    for (const size_t N : {8, 16, 32, 64}) {
+        llvm::IntegerType *const iN_type = llvm::IntegerType::getIntNTy(context, N);
+        generate_pow_function(builder, module, only_declarations, iN_type, false);
+        generate_pow_function(builder, module, only_declarations, iN_type, true);
+    }
 }
 
 bool Generator::Module::Arithmetic::refresh_arithmetic_functions(llvm::Module *module) {
@@ -1836,6 +1659,62 @@ void Generator::Module::Arithmetic::generate_int_vector_safe_div( //
         builder->SetInsertPoint(no_error_block);
         builder->CreateRet(div);
     }
+}
+
+void Generator::Module::Arithmetic::generate_int_vector_safe_mod( //
+    llvm::IRBuilder<> *builder,                                   //
+    llvm::Module *module,                                         //
+    const bool only_declarations,                                 //
+    llvm::VectorType *vector_int_type,                            //
+    const unsigned int vector_width,                              //
+    const std::string &name,                                      //
+    const bool is_signed                                          //
+) {
+    llvm::FunctionType *int_safe_mod_type = llvm::FunctionType::get(vector_int_type, {vector_int_type, vector_int_type}, false);
+    llvm::Function *int_safe_mod_fn = llvm::Function::Create( //
+        int_safe_mod_type,                                    //
+        llvm::Function::ExternalLinkage,                      //
+        prefix + name + "_safe_mod",                          //
+        module                                                //
+    );
+    arithmetic_functions[name + "_safe_mod"] = int_safe_mod_fn;
+    if (only_declarations) {
+        return;
+    }
+
+    // Create a basic block for the function
+    llvm::BasicBlock *entry_block = llvm::BasicBlock::Create(context, "entry", int_safe_mod_fn);
+    llvm::BasicBlock *rhs_null_block = llvm::BasicBlock::Create(context, "rhs_null", int_safe_mod_fn);
+    llvm::BasicBlock *merge_block = llvm::BasicBlock::Create(context, "merge", int_safe_mod_fn);
+    builder->SetInsertPoint(entry_block);
+
+    // Get the parameters
+    llvm::Argument *arg_lhs = int_safe_mod_fn->arg_begin();
+    arg_lhs->setName("lhs");
+    llvm::Argument *arg_rhs = int_safe_mod_fn->arg_begin() + 1;
+    arg_rhs->setName("rhs");
+
+    // Check if rhs is 0
+    llvm::Type *element_type = vector_int_type->getElementType();
+    llvm::Constant *scalar_zero = llvm::ConstantInt::get(element_type, 0);
+    llvm::Constant *zero = llvm::ConstantVector::getSplat(llvm::ElementCount::get(vector_width, false), scalar_zero);
+    llvm::Value *rhs_is_null_vec = builder->CreateICmpEQ(arg_rhs, zero, "rhs_is_null_vec");
+    llvm::Value *rhs_is_null = builder->CreateIntrinsic(                                                       //
+        llvm::Intrinsic::vector_reduce_and, {rhs_is_null_vec->getType()}, {rhs_is_null_vec}, {}, "rhs_is_null" //
+    );
+    builder->CreateCondBr(rhs_is_null, rhs_null_block, merge_block);
+
+    builder->SetInsertPoint(rhs_null_block);
+    builder->CreateRet(zero);
+
+    builder->SetInsertPoint(merge_block);
+    llvm::Value *mod_res = nullptr;
+    if (is_signed) {
+        mod_res = builder->CreateSRem(arg_lhs, arg_rhs, "mod_res");
+    } else {
+        mod_res = builder->CreateURem(arg_lhs, arg_rhs, "mod_res");
+    }
+    builder->CreateRet(mod_res);
 }
 
 void Generator::Module::Arithmetic::generate_uint_vector_safe_add( //
