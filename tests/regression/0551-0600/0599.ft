@@ -1,0 +1,6 @@
+use Core.print
+
+def main():
+	i32x2 v = (10, 20);
+	i32 vxn = -v.x;
+	print($"vxn = {vxn}\n");

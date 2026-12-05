@@ -2172,8 +2172,13 @@ std::optional<std::unique_ptr<ExpressionNode>> Parser::create_pivot_expression( 
                     }
                     break;
                 default:
-                    // Skip checking the operator if we already know it's a binop or if we are at depth 0
-                    if (depth == 0 && !is_binary_op && Matcher::token_match(it->token, Matcher::binary_operator)) {
+                    // Skip checking the operator if we already know it's a binop or if we are at depth 0 and not at the start of the
+                    // tokens, as then its an unary operator
+                    if (it != tokens_mut.first                                       //
+                        && depth == 0                                                //
+                        && !is_binary_op                                             //
+                        && Matcher::token_match(it->token, Matcher::binary_operator) //
+                    ) {
                         is_binary_op = true;
                     }
                     break;
