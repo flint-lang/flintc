@@ -2,8 +2,7 @@
   description = "Nix build for the Flint compiler";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-    nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
 
     # Flint Interop Protocol 0.4.1
     fipSrc = {
@@ -22,7 +21,6 @@
     {
       self,
       nixpkgs,
-      nixpkgs-unstable,
       fipSrc,
       tomlc17Src,
     }:
@@ -31,7 +29,6 @@
       system = "x86_64-linux";
 
       pkgs = import nixpkgs { inherit system; };
-      unstablePkgs = import nixpkgs-unstable { inherit system; };
 
       commitHash =
         if self ? shortRev then
@@ -48,8 +45,6 @@
       }";
 
       flintc = pkgs.callPackage ./package.nix {
-        zig = unstablePkgs.zig_0_17;
-
         inherit
           fipSrc
           tomlc17Src
@@ -81,24 +76,27 @@
         inputsFrom = [ flintc ];
 
         # Use the dynamic linker from THIS nixpkgs instance
-        NIX_LD = unstablePkgs.stdenv.cc.bintools.dynamicLinker;
+        NIX_LD = pkgs.stdenv.cc.bintools.dynamicLinker;
 
         # Use libraries from THIS nixpkgs instance
-        NIX_LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath [
-          unstablePkgs.glibc
-          unstablePkgs.stdenv.cc.cc.lib
-          unstablePkgs.raylib
+        NIX_LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath (
+          with pkgs;
+          [
+            glibc
+            stdenv.cc.cc.lib
+            raylib
 
-          pkgs.stdenv.cc.cc.lib
-          pkgs.zlib
-          pkgs.llvm_22.lib
-          pkgs.lld_22.lib
-        ];
+            stdenv.cc.cc.lib
+            zlib
+            llvm_22.lib
+            lld_22.lib
+          ]
+        );
 
-        buildInputs = [
+        buildInputs = with pkgs; [
           # Needed for the raylib test examples + regression tests (stable is raylib 5.5)
-          unstablePkgs.raylib
-          pkgs.glibc
+          raylib
+          glibc
         ];
 
         # These outputs are also needed by Flint's generated linker.
