@@ -1,0 +1,183 @@
+use Core.assert
+use Core.array
+use Core.filesystem
+use Core.parse
+use Core.print
+use Core.time
+
+variant Command:
+	None(void),
+	Append(u64),
+	Mul(u64),
+	Div(u64),
+	Replace(u64, u64),
+	Oct(void),
+	Bksp(void);
+
+/// @brief Helper function to quickly append a value
+def append[type T](mut T[] arr, T value):
+	insert[T](arr, value, arr.len);
+
+/// @brief Splits a string at the given character, returning an array of strings
+def split_at(str input, u8 at) -> str[]:
+	str[] result = str[0]{};
+	u64 start = 0;
+	for (i, c) in input:
+		if c == at:
+			append[str](result, input[start..i]);
+			start = i + 1;
+	assert(input[input.len - 1] == '\n');
+	append[str](result, input[start..(input.len - 1)]);
+	return result;
+
+/// @brief Returns the first occurrence of the needle in the haystack and returns the
+/// index of the needle in the haystack, if present
+def find_first(str haystack, str needle) -> u64?:
+	if haystack.len < needle.len:
+		return none;
+	for (i, _) in 0..(haystack.len - needle.len):
+		if haystack[i..(i + needle.len)] == needle:
+			return i;
+	return none;
+
+def parse_commands(str input) -> Command[]:
+	command_strings := split_at(input, ' ');
+	commands := Command[command_strings.len](Command.None());
+	for (i, command) in command_strings:
+		assert(command[0] == '[');
+		assert(command[command.len - 1] == ']');
+		cmd_str := command[1..(command.len - 1)];
+		replace_id := find_first(cmd_str, "->");
+		if replace_id != none:
+			from := parse_u64(cmd_str[0..replace_id!]);
+			to := parse_u64(cmd_str[(replace_id! + 2)..]);
+			commands[i] = Command.Replace(from, to);
+		else if cmd_str == "oct":
+			commands[i] = Command.Oct();
+		else if cmd_str == "bksp":
+			commands[i] = Command.Bksp();
+		else if cmd_str[0] == '*':
+			value := parse_u64(cmd_str[1..]);
+			commands[i] = Command.Mul(value);
+		else if cmd_str[0] == '/':
+			value := parse_u64(cmd_str[1..]);
+			commands[i] = Command.Div(value);
+		else:
+			value := parse_u64(cmd_str);
+			commands[i] = Command.Append(value);
+	return commands;
+
+def dec_to_oct(mut u64 dec) -> u64:
+	if dec == 0:
+		return 0;
+	u64 oct = 0;
+	u64 exp = 1;
+	while dec > 0:
+		oct += (dec % 8) * exp;
+		dec /= 8;
+		exp *= 10;
+	return oct;
+
+def apply_command(Command command, u64 value) -> u64:
+	switch command:
+		Command.None():
+			assert(false);
+		Command.Append(v):
+			return value * 10 + v;
+		Command.Mul(v):
+			return value * v;
+		Command.Div(v):
+			return value / v;
+		Command.Replace(rep):
+			assert(rep.$0 < 10);
+			assert(rep.$1 < 10);
+			str s = str(value);
+			u8 rep_c = u8('0' + rep.$0);
+			for (_, c) in s:
+				if c == rep_c:
+					c = u8('0' + rep.$1);
+			return parse_u64(s);
+		Command.Oct():
+			return dec_to_oct(value);
+		Command.Bksp():
+			return value / 10;
+
+def cmd_to_str(Command cmd) -> str:
+	return switch cmd:
+		Command.None()       ->  "none";
+		Command.Append(v)    -> $"[{v}]";
+		Command.Mul(v)       -> $"[*{v}]";
+		Command.Div(v)       -> $"[/{v}]";
+		Command.Replace(rep) -> $"[{rep.$0}->{rep.$1}]";
+		Command.Oct()        ->  "[oct]";
+		Command.Bksp()       ->  "[bksp]";
+
+/// @brief Adds `num` to the `numbers` list, if its not present in that list
+def add_if_not_present(mut u64[] numbers, u64 num):
+	for (_, n) in numbers:
+		if n == num:
+			return;
+	append[u64](numbers, num);
+
+def part_1(Command[] commands) -> u64:
+	// 0 is always reachable as one can just choose to not enter a single command
+	u64[] numbers = u64[1]{0};
+	for (_, cmd1) in commands:
+		u64 res1 = apply_command(cmd1, 0);
+		str cmd1_str = cmd_to_str(cmd1);
+		add_if_not_present(numbers, res1);
+		for (_, cmd2) in commands:
+			u64 res2 = apply_command(cmd2, res1);
+			str cmd2_str = cmd_to_str(cmd2);
+			add_if_not_present(numbers, res2);
+			for (_, cmd3) in commands:
+				u64 res3 = apply_command(cmd3, res2);
+				add_if_not_present(numbers, res3);
+	u64 sum = 0;
+	for (i, num) in numbers:
+		sum += num;
+	return sum;
+
+def part_2(Command[] commands) -> u64:
+	// The microwave can display 0 through 9999
+	bool[] visited = bool[10000](false);
+	u64[] queue = u64[10000](0);
+
+	// Initialize the BFS with the starting state
+	visited[0] = true;
+	queue[0] = 0;
+
+	u64 read_idx = 0;
+	u64 write_idx = 1;
+
+	// Process every discovered state
+	while read_idx < write_idx:
+		u64 current = queue[read_idx];
+		read_idx++;
+
+		// Try every available button
+		for (_, cmd) in commands:
+			u64 next = apply_command(cmd, current);
+
+			// If the result exceeds four digits, the button does nothing
+			if next > 9999:
+				next = current;
+
+			// Only process previously undiscovered states
+			if not visited[next]:
+				visited[next] = true;
+				queue[write_idx] = next;
+				write_idx++;
+
+	// Sum every reachable state
+	u64 sum = 0;
+	for (value, reachable) in visited:
+		if reachable:
+			sum += value;
+	return sum;
+
+def main():
+	input := read_file("input.txt");
+	commands := parse_commands(input);
+	print($"part_1: {part_1(commands)}\n");
+	print($"part_2: {part_2(commands)}\n");
