@@ -1,0 +1,46 @@
+use Core.assert
+use Core.filesystem
+use Core.print
+
+// Every position in the barcode that has the same remainder when
+// divided by the instruction length must contain the same known color
+//
+// So, for a instruction length of `2` and a barcodde of `?vo?yyb?` every `pos % inst_len` in the
+// `instruction` array must have the same color. If this condition is true for every position of the
+// barcode then we have found the smallest possible instruction to reconstruct the barcode.
+def minimum_instructions(str barcode) -> u64:
+	for (_, inst_len) in 1..barcode.len:
+		u8[] instruction = u8[inst_len](0);
+		bool valid = true;
+
+		for (i, _) in 0..barcode.len:
+			u8 color = barcode[i];
+			if color == '?':
+				// Doesnt matter whats inside the actual instruction, everything is valid
+				continue;
+
+			u64 slot = i % inst_len;
+			if instruction[slot] == 0:
+				instruction[slot] = color;
+			else if instruction[slot] != color:
+				valid = false;
+				break;
+		if valid:
+			return inst_len;
+
+	return barcode.len;
+
+def main():
+	str[] barcodes = read_lines("input.txt");
+	assert(barcodes.len > 0);
+
+	u64 part_1 = 0;
+	str long_barcode = "";
+	for (_, barcode) in barcodes:
+		part_1 += minimum_instructions(barcode);
+		long_barcode += barcode;
+
+	u64 part_2 = minimum_instructions(long_barcode);
+
+	print($"part_1: {part_1}\n");
+	print($"part_2: {part_2}\n");

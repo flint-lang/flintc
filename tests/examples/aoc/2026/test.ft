@@ -19,3 +19,9 @@ test "Day 3":
 	str path = "examples/aoc/2026/3";
 	str file = "main.ft";
 	test_file_ok_in(path, file, "part_1: 320\npart_2: 1263\n");
+
+#test_performance
+test "Day 4":
+	str path = "examples/aoc/2026/4";
+	str file = "main.ft";
+	test_file_ok_in(path, file, "part_1: 7990\npart_2: 1729\n");
