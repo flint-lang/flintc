@@ -1,0 +1,6 @@
+use "../utils.ft"
+
+test "0601":
+	str path = "regression/0601-0650";
+	str file = "0601.ft";
+	test_file_ok($"{path}/{file}", "numbers[0]: 3\nnumbers[1]: 5\nnumbers[2]: 4\n");

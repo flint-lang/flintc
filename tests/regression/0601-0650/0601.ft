@@ -1,0 +1,10 @@
+use Core.print
+
+def swap(u32[] numbers):
+	numbers.[1, 2] = numbers.[2, 1];
+
+def main():
+	u32[] numbers = u32[_]{3, 4, 5};
+	swap(numbers);
+	for (i, n) in numbers:
+		print($"numbers[{i}]: {n}\n");

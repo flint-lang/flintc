@@ -35,3 +35,6 @@ test "regression/0501-0550":
 
 test "regression/0551-0600":
 	test_test_ok("regression", "0551-0600.ft", none);
+
+test "regression/0601-0650":
+	test_test_ok("regression", "0601-0650.ft", none);

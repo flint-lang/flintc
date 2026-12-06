@@ -341,6 +341,7 @@ bool Generator::Allocation::generate_allocations(                        //
                                 THROW_BASIC_ERR(ERR_GENERATING);
                                 return false;
                             }
+                            generate_array_indexing_allocation(builder, struct_types, expr);
                             if (!generate_expression_allocations(builder, parent, scope, struct_types, expr.get())) {
                                 return false;
                             }
@@ -660,6 +661,25 @@ void Generator::Allocation::generate_array_indexing_allocation(              //
     struct_types.emplace_back(alloca_name, length_array_type);
 }
 
+void Generator::Allocation::generate_array_indexing_allocation(           //
+    llvm::IRBuilder<> &builder,                                           //
+    std::vector<std::pair<std::string, llvm::Type *const>> &struct_types, //
+    const std::unique_ptr<ExpressionNode> &indexing_expression            //
+) {
+    size_t idx_size = 1;
+    if (indexing_expression->get_variation() == ExpressionNode::Variation::RANGE_EXPRESSION) {
+        idx_size *= 2;
+    }
+    const std::string alloca_name = "arr::idx::" + std::to_string(idx_size);
+    if (std::find_if(struct_types.begin(), struct_types.end(), [&](const auto &p) { return p.first == alloca_name; }) //
+        != struct_types.end()                                                                                         //
+    ) {
+        return;
+    }
+    llvm::Type *length_array_type = llvm::ArrayType::get(builder.getInt64Ty(), idx_size);
+    struct_types.emplace_back(alloca_name, length_array_type);
+}
+
 bool Generator::Allocation::generate_expression_allocations(              //
     llvm::IRBuilder<> &builder,                                           //
     llvm::Function *parent,                                               //
@@ -761,6 +781,7 @@ bool Generator::Allocation::generate_expression_allocations(              //
                             THROW_BASIC_ERR(ERR_GENERATING);
                             return false;
                         }
+                        generate_array_indexing_allocation(builder, struct_types, expr);
                         if (!generate_expression_allocations(builder, parent, scope, struct_types, expr.get())) {
                             return false;
                         }

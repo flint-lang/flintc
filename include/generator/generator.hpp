@@ -1553,6 +1553,19 @@ class Generator {
             const std::vector<std::unique_ptr<ExpressionNode>> &indexing_expressions //
         );
 
+        /// @function `generate_array_indexing_allocation`
+        /// @brief Generates the allocation for a simple i64 array of a single array indexing expression which is re-used for all array
+        /// indexing of that dimensionality within this function
+        ///
+        /// @param `builder` The LLVM IRBuilder
+        /// @param `struct_types` The map of the struct types within the function's Thread Stack struct
+        /// @param `indexing_expression` The indexing expression of the array
+        static void generate_array_indexing_allocation(                           //
+            llvm::IRBuilder<> &builder,                                           //
+            std::vector<std::pair<std::string, llvm::Type *const>> &struct_types, //
+            const std::unique_ptr<ExpressionNode> &indexing_expression            //
+        );
+
         /// @function `generate_expression_allocations`
         /// @brief Goes throught all expressions and searches for all calls to allocate them
         ///
