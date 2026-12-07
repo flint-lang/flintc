@@ -1,0 +1,279 @@
+use Core.assert
+use Core.array
+use Core.filesystem
+use Core.parse
+use Core.print
+
+data Graph:
+	u64[] vertices;
+	u64[] degree;
+	u64[] offsets;
+	u64[] neighbours;
+
+/// @brief Helper function to quickly append a value
+def append[type T](mut T[] arr, T value):
+	insert[T](arr, value, arr.len);
+
+/// @brief Splits a string at the given character, returning an array of strings
+def split_at(str input, u8 at) -> str[]:
+	str[] result = str[0]{};
+	u64 start = 0;
+	for (i, c) in input:
+		if c == at:
+			append[str](result, input[start..i]);
+			start = i + 1;
+	append[str](result, input[start..input.len]);
+	return result;
+
+/// @brief Returns the first occurrence of the needle in the haystack and returns the
+///        index of the needle in the haystack, if present
+def find_first(str haystack, str needle) -> u64?:
+	if haystack.len < needle.len:
+		return none;
+	for (i, _) in 0..(haystack.len - needle.len):
+		if haystack[i..(i + needle.len)] == needle:
+			return i;
+	return none;
+
+def add_connection(mut u64x2[] connections, u64x2 connection):
+	assert(connection.x != connection.y);
+	for (_, conn) in connections:
+		if conn == connection or conn.(y, x) == connection:
+			return;
+	append[u64x2](connections, connection);
+
+def parse_connections(str[] lines) -> u64x2[]:
+	u64x2[] connections = u64x2[0]{};
+	for (_, line) in lines:
+		u64 sep = find_first(line, "-")!;
+		u64 num = parse_u64(line[0..sep]);
+		str[] other_list = split_at(line[(sep + 1)..], ',');
+		for (i, other) in other_list:
+			add_connection(connections, u64x2{num, parse_u64(other)});
+	return connections;
+
+def add_vertex(mut u64[] vertices, u64 id):
+	for (_, vertex) in vertices:
+		if vertex == id:
+			return;
+	append[u64](vertices, id);
+
+def find_vertex(u64[] vertices, u64 id) -> u64:
+	for (i, vertex) in vertices:
+		if vertex == id:
+			return i;
+	assert(false);
+	return 0;
+
+/// @brief Calculates the shortest-path distance from a starting vertex to every vertex.
+def bfs_distances(u64 start, u64[] offsets, u64[] neighbours, u64 vertex_count) -> i64[]:
+	i64[] distance = i64[vertex_count](-1);
+
+	// Every vertex is inserted into the queue at most once.
+	u64[] queue = u64[vertex_count](0);
+	u64 read_idx = 0;
+	u64 write_idx = 1;
+
+	queue[0] = start;
+	distance[start] = 0;
+
+	while read_idx < write_idx:
+		u64 current = queue[read_idx];
+		read_idx++;
+
+		for (_, edge_idx) in offsets[current]..offsets[current + 1]:
+			u64 neighbor = neighbours[edge_idx];
+
+			if distance[neighbor] != -1:
+				continue;
+
+			distance[neighbor] = distance[current] + 1;
+			queue[write_idx] = neighbor;
+			write_idx++;
+
+	assert(write_idx == vertex_count);
+	return distance;
+
+/// @brief Converts distances from two adjacent corners into local grid coordinates.
+def grid_coord(i64[] dist_a, i64[] dist_b, u64 index, i64 side) -> i64x2:
+	i64 a = dist_a[index];
+	i64 b = dist_b[index];
+	i64 x2 = a - b + side;
+	i64 y2 = a + b - side;
+	assert(x2 % 2 == 0 and y2 % 2 == 0);
+	return i64x2{x2 / 2, y2 / 2};
+
+/// @brief Applies one of the eight possible grid rotations/reflections.
+def transform(i64x2 p, bool swap_axes, i64 sx, i64 sy) -> i64x2:
+	if swap_axes:
+		return i64x2{p.y * sx, p.x * sy};
+	return i64x2{p.x * sx, p.y * sy};
+
+def build_graph(u64x2[] connections) -> Graph:
+	// Collect every unique vertex ID
+	u64[] vertices = u64[0]{};
+	for (_, conn) in connections:
+		add_vertex(vertices, conn.x);
+		add_vertex(vertices, conn.y);
+	assert(vertices.len > 0);
+
+	// Count the number of neighbours for every vertex
+	u64[] degree = u64[vertices.len](0);
+	for (_, conn) in connections:
+		u64 a = find_vertex(vertices, conn.x);
+		u64 b = find_vertex(vertices, conn.y);
+		degree[a] += 1;
+		degree[b] += 1;
+
+	// Calculate the starting offset of every neighbour list
+	u64[] offsets = u64[vertices.len + 1](0);
+	for (i, d) in degree:
+		offsets[i + 1] = offsets[i] + d;
+
+	// Allocate and construct the contiguous neighbour array
+	u64[] neighbours = u64[offsets[vertices.len]](0);
+	u64[] cursor = u64[vertices.len](0);
+	for (i, _) in 0..vertices.len:
+		cursor[i] = offsets[i];
+
+	for (_, conn) in connections:
+		u64 a = find_vertex(vertices, conn.x);
+		u64 b = find_vertex(vertices, conn.y);
+		neighbours[cursor[a]] = b;
+		cursor[a] += 1;
+		neighbours[cursor[b]] = a;
+		cursor[b] += 1;
+
+	return Graph{
+		.vertices = vertices,
+		.degree = degree,
+		.offsets = offsets,
+		.neighbours = neighbours,
+		};
+
+def part_1(u64x2[] connections) -> u64:
+	graph := build_graph(connections);
+
+	// Find the graph center by calculating every vertex's eccentricity
+	i64 best_eccentricity = -1;
+	u64 best_vertex = 0;
+	for (start, _) in 0..graph.vertices.len:
+		// -1 means that a vertex has not been visited yet
+		i64[] distance = i64[graph.vertices.len](-1);
+
+		// BFS queue. Each vertex is inserted at most once.
+		u64[] queue = u64[graph.vertices.len](0);
+		u64 read_idx = 0;
+		u64 write_idx = 1;
+		queue[0] = start;
+		distance[start] = 0;
+
+		// Breadth-first search
+		while read_idx < write_idx:
+			u64 current = queue[read_idx];
+			read_idx++;
+
+			// Visit every neighbour of the current vertex
+			for (_, edge_idx) in graph.offsets[current]..graph.offsets[current + 1]:
+				u64 neighbor = graph.neighbours[edge_idx];
+				if distance[neighbor] != -1:
+					continue;
+				distance[neighbor] = distance[current] + 1;
+				queue[write_idx] = neighbor;
+				write_idx++;
+
+		// The grid is expected to be connected
+		assert(write_idx == graph.vertices.len);
+
+		// Calculate the maximum distance from this starting vertex
+		i64 eccentricity = 0;
+		for (_, d) in distance:
+			if d > eccentricity:
+				eccentricity = d;
+
+		// Is this vertex closer to the center than our previous candidate?
+		if best_eccentricity == -1 or eccentricity < best_eccentricity:
+			best_eccentricity = eccentricity;
+			best_vertex = start;
+
+	// Translate the internal index back into the original light ID
+	return graph.vertices[best_vertex];
+
+def part_2(u64x2[] connections) -> i64x2:
+	graph := build_graph(connections);
+
+	// Find an arbitrary corner (a vertex with exactly two neighbours).
+	u64 corner_a = 0;
+	bool found_corner = false;
+	for (i, d) in graph.degree:
+		if d == 2:
+			corner_a = i;
+			found_corner = true;
+			break;
+	assert(found_corner);
+
+	// Calculate distances from the first corner.
+	i64[] dist_a = bfs_distances(corner_a, graph.offsets, graph.neighbours, graph.vertices.len);
+
+	// Find the nearest other corner. It must be adjacent to corner_a.
+	u64 corner_b = 0;
+	i64 side = -1;
+	for (i, d) in graph.degree:
+		if d == 2 and i != corner_a:
+			if side == -1 or dist_a[i] < side:
+				side = dist_a[i];
+				corner_b = i;
+	assert(side > 0);
+
+	// Calculate distances from the second corner.
+	i64[] dist_b = bfs_distances(corner_b, graph.offsets, graph.neighbours, graph.vertices.len);
+
+	// Calculate local coordinates of the three reference lights and target.
+	u64 id_1 = find_vertex(graph.vertices, 1);
+	u64 id_2 = find_vertex(graph.vertices, 2);
+	u64 id_3 = find_vertex(graph.vertices, 3);
+	u64 id_2026 = find_vertex(graph.vertices, 2026);
+
+	i64x2 p1 = grid_coord(dist_a, dist_b, id_1, side);
+	i64x2 p2 = grid_coord(dist_a, dist_b, id_2, side);
+	i64x2 p3 = grid_coord(dist_a, dist_b, id_3, side);
+	i64x2 target = grid_coord(dist_a, dist_b, id_2026, side);
+
+	// Known coordinates from the puzzle.
+	i64x2 q1 = i64x2{47, 30};
+	i64x2 q2 = i64x2{29, 59};
+	i64x2 q3 = i64x2{56, 35};
+
+	// Find the rotation/reflection and translation that match all anchors.
+	i64x2 answer = i64x2{0, 0};
+	u64 matches = 0;
+	for (swap_idx, _) in 0..2:
+		bool swap_axes = swap_idx == 1;
+		for (sx_idx, _) in 0..2:
+			i64 sx = -1;
+			if sx_idx == 1:
+				sx = 1;
+			for (sy_idx, _) in 0..2:
+				i64 sy = -1;
+				if sy_idx == 1:
+					sy = 1;
+				// Place light 1 at its known coordinates.
+				i64x2 translation = q1 - transform(p1, swap_axes, sx, sy);
+				// Check the other two reference lights.
+				i64x2 mapped_2 = transform(p2, swap_axes, sx, sy) + translation;
+				i64x2 mapped_3 = transform(p3, swap_axes, sx, sy) + translation;
+				bool match_2 = mapped_2.x == q2.x and mapped_2.y == q2.y;
+				bool match_3 = mapped_3.x == q3.x and mapped_3.y == q3.y;
+				if match_2 and match_3:
+					answer = transform(target, swap_axes, sx, sy) + translation;
+					matches += 1;
+
+	// The three non-collinear reference points uniquely determine the transform.
+	assert(matches == 1);
+	return answer;
+
+def main():
+	lines := read_lines("input.txt");
+	connections := parse_connections(lines);
+	print($"part_1: {part_1(connections)}\n");
+	print($"part_2: {part_2(connections)}\n");
