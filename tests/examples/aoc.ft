@@ -1,0 +1,9 @@
+use Core.assert
+
+use "../utils.ft"
+
+test "2025":
+	test_test_ok("examples/aoc/2025", "test.ft", none);
+
+test "2026":
+	test_test_ok("examples/aoc/2026", "test.ft", none);

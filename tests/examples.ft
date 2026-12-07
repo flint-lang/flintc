@@ -1,7 +1,6 @@
 use "utils.ft"
 
-use "examples/aoc/2025/test.ft"
-use "examples/aoc/2026/test.ft"
+use "examples/aoc.ft"
 
 use Core.filesystem
 
