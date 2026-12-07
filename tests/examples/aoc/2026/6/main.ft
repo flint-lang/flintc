@@ -156,32 +156,7 @@ def part_1(Graph graph) -> u64:
 	i64 best_eccentricity = -1;
 	u64 best_vertex = 0;
 	for (start, _) in 0..graph.vertices.len:
-		// -1 means that a vertex has not been visited yet
-		i64[] distance = i64[graph.vertices.len](-1);
-
-		// BFS queue. Each vertex is inserted at most once.
-		u64[] queue = u64[graph.vertices.len](0);
-		u64 read_idx = 0;
-		u64 write_idx = 1;
-		queue[0] = start;
-		distance[start] = 0;
-
-		// Breadth-first search
-		while read_idx < write_idx:
-			u64 current = queue[read_idx];
-			read_idx++;
-
-			// Visit every neighbour of the current vertex
-			for (_, edge_idx) in graph.offsets[current]..graph.offsets[current + 1]:
-				u64 neighbor = graph.neighbours[edge_idx];
-				if distance[neighbor] != -1:
-					continue;
-				distance[neighbor] = distance[current] + 1;
-				queue[write_idx] = neighbor;
-				write_idx++;
-
-		// The grid is expected to be connected
-		assert(write_idx == graph.vertices.len);
+		i64[] distance = bfs_distances(start, graph.offsets, graph.neighbours, graph.vertices.len);
 
 		// Calculate the maximum distance from this starting vertex
 		i64 eccentricity = 0;
