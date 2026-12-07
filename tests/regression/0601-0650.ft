@@ -4,3 +4,8 @@ test "0601":
 	str path = "regression/0601-0650";
 	str file = "0601.ft";
 	test_file_ok($"{path}/{file}", "numbers[0]: 3\nnumbers[1]: 5\nnumbers[2]: 4\n");
+
+test "0602":
+	str path = "regression/0601-0650";
+	str file = "0602.ft";
+	test_file_ok($"{path}/{file}", "obj.get_at(10) = 100\nobj.get_at(11) = 0\n");

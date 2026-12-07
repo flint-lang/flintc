@@ -1,0 +1,23 @@
+use Core.print
+
+data Data[type T]:
+	T[] values;
+
+object Object[type T]:
+	data: Data[T] d;
+
+	def set_at(u64 index, T value):
+		d.values[index] = value;
+
+	def get_at(u64 index) -> T:
+		return d.values[index];
+
+def main():
+	obj := Object[i32]{
+		Data[i32]{
+			.values = i32[100](0),
+			},
+		};
+	obj.set_at(10, 100);
+	print($"obj.get_at(10) = {obj.get_at(10)}\n");
+	print($"obj.get_at(11) = {obj.get_at(11)}\n");

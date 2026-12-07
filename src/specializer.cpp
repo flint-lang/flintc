@@ -885,10 +885,12 @@ bool Specializer::specialize_object(              //
                 continue;
             }
             const auto &new_type = specialize_type(src_ns, parameters.at(i).type, definition->cpl, cvl);
-            if (!new_type.has_value() || !new_type.value().first) {
+            if (!new_type.has_value()) {
                 return false;
             }
-            parameters.at(i).type = new_type.value().second;
+            if (new_type.value().first) {
+                parameters.at(i).type = new_type.value().second;
+            }
         }
         std::vector<std::shared_ptr<Type>> return_types = function->return_types;
         if (!specialize_type_list(src_ns, return_types, definition->cpl, cvl).has_value()) {
