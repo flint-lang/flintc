@@ -2291,26 +2291,27 @@ class Generator {
 
         /// @function `generate_call_arg_prep`
         /// @brief Generates all the argument preperation of calls, e.g. generating all the argument expressions, putting them into
-        /// temporary containers etc. This function only exists to minimize code duplication between the `generate_call` and
-        /// `generate_callable_call` functions.
+        ///        temporary containers etc. This function only exists to minimize code duplication between the `generate_call` and
+        ///        `generate_callable_call` functions.
         ///
         /// @param `builder` The LLVM IRBuilder
         /// @param `ctx` The context of the expression generation
         /// @param `args` The output arguments, where all the generated argument expressions are added to
         /// @param `garbage` The potential garbage collected up from the argument expression
         /// @param `arguments` The argument list to generate, a list of pairs where the first value is the agument expression and the second
-        /// value is whether that argument is passed by reference
+        ///                    value is whether that argument is passed by reference
         /// @param `parameters` The parameter list of the called function type, a list of types and whether that parameter is mutable
-        /// @param `is_builtin` Whether this call targets a builtin function, argument generation differs in that case
+        /// @param `builtin` A pair of the Core module name + the function name if this call targets a builtin Core module function, nullopt
+        ///                  otherwise
         /// @return `bool` Whether all argument preperation was successful
-        static bool generate_call_arg_prep(                                                 //
-            llvm::IRBuilder<> &builder,                                                     //
-            GenerationContext &ctx,                                                         //
-            std::vector<llvm::Value *> &args,                                               //
-            garbage_type &garbage,                                                          //
-            const std::vector<std::pair<std::unique_ptr<ExpressionNode>, bool>> &arguments, //
-            const std::vector<std::pair<std::shared_ptr<Type>, bool>> &parameters,          //
-            const bool is_builtin = false                                                   //
+        static bool generate_call_arg_prep(                                                  //
+            llvm::IRBuilder<> &builder,                                                      //
+            GenerationContext &ctx,                                                          //
+            std::vector<llvm::Value *> &args,                                                //
+            garbage_type &garbage,                                                           //
+            const std::vector<std::pair<std::unique_ptr<ExpressionNode>, bool>> &arguments,  //
+            const std::vector<std::pair<std::shared_ptr<Type>, bool>> &parameters,           //
+            const std::optional<std::pair<std::string, std::string>> &builtin = std::nullopt //
         );
 
         struct call_arg_cleanup_ctx {};

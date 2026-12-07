@@ -17,6 +17,7 @@
 #include "parser/ast/expressions/switch_default_node.hpp"
 #include "parser/ast/expressions/switch_match_node.hpp"
 #include "parser/ast/expressions/type_node.hpp"
+#include "parser/parser.hpp"
 #include "parser/type/alias_type.hpp"
 #include "parser/type/array_type.hpp"
 #include "parser/type/enum_type.hpp"
@@ -1659,7 +1660,19 @@ Generator::group_mapping Generator::Expression::generate_call( //
     for (const auto &param : call_node->function->parameters) {
         parameters.emplace_back(param.type, param.is_mutable);
     }
-    if (!generate_call_arg_prep(builder, ctx, args, garbage, call_node->arguments, parameters, is_core_function)) {
+    std::optional<std::pair<std::string, std::string>> builtin = std::nullopt;
+    if (is_core_function) {
+        const std::string function_name = call_node->function->specialization.has_value()  //
+            ? call_node->function->specialization.value().origin->as<FunctionNode>()->name //
+            : call_node->function->name;
+        for (const auto &[mod_name, core_file] : Parser::core_module_files) {
+            if (core_file->file_namespace->namespace_hash == call_node->function->file_hash) {
+                builtin = {mod_name, function_name};
+                break;
+            }
+        }
+    }
+    if (!generate_call_arg_prep(builder, ctx, args, garbage, call_node->arguments, parameters, builtin)) {
         return std::nullopt;
     }
 
@@ -1834,10 +1847,34 @@ bool Generator::Expression::generate_call_arg_prep(                             
     garbage_type &garbage,                                                          //
     const std::vector<std::pair<std::unique_ptr<ExpressionNode>, bool>> &arguments, //
     const std::vector<std::pair<std::shared_ptr<Type>, bool>> &parameters,          //
-    const bool is_builtin                                                           //
+    const std::optional<std::pair<std::string, std::string>> &builtin               //
 ) {
     ASSERT(arguments.size() == parameters.size());
     args.reserve(arguments.size());
+
+    // Build the reference vector beforehand before we do any code generation, so that we can change specific values based on if we are a
+    // *specific* Core module function which behaves differently from the general rule that *no* Core module parameter should ever be a
+    // reference. One of those special-cases is the `Core.array.insert[T](mut T[] arr, T value, u64 idx)` function. Here, the first
+    // parameter should be a reference to the memory location pointing at the array in memory as insert does a relocation and thus needs to
+    // modify the pointer directly.
+    std::vector<bool> is_reference(arguments.size(), false);
+    for (size_t i = 0; i < arguments.size(); i++) {
+        is_reference[i] = parameters.at(i).first->is_reference() && !builtin.has_value();
+    }
+    if (builtin.has_value() && builtin.value().first == "array") {
+        const std::string &function_name = builtin.value().second;
+        if (function_name == "shrink" || function_name == "resize" || function_name == "insert" || function_name == "remove") {
+            // The first parameter of those functions is passed as a reference as they all expect a `mut T[] arr`
+            ASSERT(is_reference.size() >= 1);
+            is_reference[0] = true;
+        }
+        if (function_name == "merge") {
+            // The first two parameters of this function are passed as a reference
+            ASSERT(is_reference.size() >= 2);
+            is_reference[0] = true;
+            is_reference[1] = true;
+        }
+    }
 
     for (size_t i = 0; i < arguments.size(); i++) {
         const auto &arg = arguments[i];
@@ -1857,10 +1894,8 @@ bool Generator::Expression::generate_call_arg_prep(                             
         //
         // Because builtin calls do not rely on the TS at all, the argument does not need to be a reference for builtin calls at all, we
         // just want the "raw" value to pass to the builtin function in that case. The same is true for extern calls too
-        const bool is_reference = param_type->is_reference() && !is_builtin;
-        group_mapping expression = generate_expression(builder, ctx, garbage, 0, arg.first.get(), is_reference);
+        group_mapping expression = generate_expression(builder, ctx, garbage, 0, arg.first.get(), is_reference[i]);
         if (!expression.has_value()) {
-            THROW_BASIC_ERR(ERR_GENERATING);
             return false;
         }
         if (expression.value().empty()) {
@@ -1892,7 +1927,7 @@ bool Generator::Expression::generate_call_arg_prep(                             
             // Data is always passed by reference
             llvm::Function *const retain_fn = Module::DIMA::dima_functions.at("retain");
             llvm::Value *data_value = expr_val;
-            if (is_reference && is_arg_reference(arg, param_type)) {
+            if (is_reference[i] && is_arg_reference(arg, param_type)) {
                 data_value = IR::aligned_load(builder, PTR_TY, expr_val, "data_value");
             }
             llvm::CallInst *const retain_call = builder.CreateCall(retain_fn, {data_value});
@@ -2304,14 +2339,7 @@ Generator::group_mapping Generator::Expression::generate_builtin_call( //
         const size_t element_size_in_bytes = Allocation::get_type_size(ctx.parent->getParent(), element_type);
         llvm::Value *const element_size = builder.getInt64(element_size_in_bytes);
         llvm::Value *const type_id = elem_type->is_freeable() ? builder.getInt32(elem_type->get_id()) : builder.getInt32(0);
-        llvm::Value *const arr_ptr = args.front();
-        // The array may be reallocated, the low-level functions return the (possibly moved) array pointer which needs to be stored back
-        // into the argument if the argument is a plain variable
-        if (call_node->arguments.front().first->get_variation() != ExpressionNode::Variation::VARIABLE) {
-            // Relocating only works for arguments which are variables
-            THROW_BASIC_ERR(ERR_NOT_IMPLEMENTED_YET);
-            return std::nullopt;
-        }
+        llvm::Value *const arr_ptr = IR::aligned_load(builder, PTR_TY, args.front());
 
         if (function_name == "shrink") {
             // The 'by' argument is always castable to u64
@@ -2322,14 +2350,8 @@ Generator::group_mapping Generator::Expression::generate_builtin_call( //
                 {arr_ptr, by, element_size, type_id},                       //
                 function_name + std::to_string(call_node->call_id) + "_arr" //
             );
-            // Store back the relocated variable
-            garbage_type store_garbage;
-            const auto target = generate_expression(builder, ctx, store_garbage, 0, call_node->arguments.front().first.get(), true);
-            if (!target.has_value() || target.value().empty()) {
-                THROW_BASIC_ERR(ERR_GENERATING);
-                return std::nullopt;
-            }
-            IR::aligned_store(builder, shrink_call, target.value().front());
+            // Store back the relocated array
+            IR::aligned_store(builder, shrink_call, args.front());
             return return_value;
         } else if (function_name == "resize") {
             // The size argument is always castable to u64
@@ -2368,14 +2390,8 @@ Generator::group_mapping Generator::Expression::generate_builtin_call( //
                 {arr_ptr, new_len, element_size, default_value, type_id},   //
                 function_name + std::to_string(call_node->call_id) + "_arr" //
             );
-            // Store back the relocated variable
-            garbage_type store_garbage;
-            const auto target = generate_expression(builder, ctx, store_garbage, 0, call_node->arguments.front().first.get(), true);
-            if (!target.has_value() || target.value().empty()) {
-                THROW_BASIC_ERR(ERR_GENERATING);
-                return std::nullopt;
-            }
-            IR::aligned_store(builder, resize_call, target.value().front());
+            // Store back the relocated array
+            IR::aligned_store(builder, resize_call, args.front());
             return return_value;
         } else if (function_name == "insert") {
             // The 'insert' function takes the value to insert as its second argument. Complex values are passed as a pointer to their data
@@ -2395,14 +2411,8 @@ Generator::group_mapping Generator::Expression::generate_builtin_call( //
                 {arr_ptr, element_size, value_ptr, args.at(2), type_id},    //
                 function_name + std::to_string(call_node->call_id) + "_arr" //
             );
-            // Store back the relocated value
-            garbage_type store_garbage;
-            const auto target = generate_expression(builder, ctx, store_garbage, 0, call_node->arguments.front().first.get(), true);
-            if (!target.has_value() || target.value().empty()) {
-                THROW_BASIC_ERR(ERR_GENERATING);
-                return std::nullopt;
-            }
-            IR::aligned_store(builder, insert_call, target.value().front());
+            // Store back the relocated array
+            IR::aligned_store(builder, insert_call, args.front());
             return return_value;
         } else if (function_name == "remove") {
             // The index argument 'i' is always castable to u64
@@ -2418,40 +2428,14 @@ Generator::group_mapping Generator::Expression::generate_builtin_call( //
             );
             // Load the removed 'T?' from the scratchspace and return it as the expression result
             return_value.emplace_back(IR::aligned_load(builder, opt_struct_type, scratchspace, "removed_opt"));
-            // Store back the relocated variable
-            garbage_type store_garbage;
-            const auto target = generate_expression(builder, ctx, store_garbage, 0, call_node->arguments.front().first.get(), true);
-            if (!target.has_value() || target.value().empty()) {
-                THROW_BASIC_ERR(ERR_GENERATING);
-                return std::nullopt;
-            }
-            IR::aligned_store(builder, remove_call, target.value().front());
+            // Store back the relocated array
+            IR::aligned_store(builder, remove_call, args.front());
             return return_value;
         } else if (function_name == "merge") {
             // The index argument 'i' is always castable to u64
             const std::shared_ptr<Type> i_type = call_node->arguments.at(2).first->type;
             llvm::Value *const i = generate_type_cast(builder, ctx, args.at(2), i_type, Type::get_primitive_type("u64"));
-            if (call_node->arguments.at(1).first->get_variation() != ExpressionNode::Variation::VARIABLE) {
-                // Relocating only works for arguments which are variables
-                THROW_BASIC_ERR(ERR_NOT_IMPLEMENTED_YET);
-                return std::nullopt;
-            }
-            // Get both array arguments as direct references
-            garbage_type store_garbage;
-            const auto arr_arg = generate_expression(builder, ctx, store_garbage, 0, call_node->arguments.front().first.get(), true);
-            if (!arr_arg.has_value() || arr_arg.value().empty()) {
-                THROW_BASIC_ERR(ERR_GENERATING);
-                return std::nullopt;
-            }
-            const auto src_arg = generate_expression(builder, ctx, store_garbage, 0, call_node->arguments.at(1).first.get(), true);
-            if (!src_arg.has_value() || src_arg.value().empty()) {
-                THROW_BASIC_ERR(ERR_GENERATING);
-                return std::nullopt;
-            }
-            builder.CreateCall(                                                     //
-                Module::Array::array_functions.at("merge"),                         //
-                {arr_arg.value().front(), src_arg.value().front(), i, element_size} //
-            );
+            builder.CreateCall(Module::Array::array_functions.at("merge"), {args.at(0), args.at(1), i, element_size});
             return return_value;
         }
         UNREACHABLE();

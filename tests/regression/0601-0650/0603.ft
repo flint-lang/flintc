@@ -1,0 +1,11 @@
+use Core.array
+use Core.print
+
+data Data:
+	i32[] values;
+
+def main():
+	d := Data{ .values = i32[0]{} };
+	insert[i32](d.values, 10, d.values.len);
+	print($"d.values.len = {d.values.len}\n");
+	print($"d.values[0] = {d.values[0]}\n");
