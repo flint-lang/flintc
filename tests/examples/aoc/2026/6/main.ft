@@ -151,9 +151,7 @@ def build_graph(u64x2[] connections) -> Graph:
 		.neighbours = neighbours,
 		};
 
-def part_1(u64x2[] connections) -> u64:
-	graph := build_graph(connections);
-
+def part_1(Graph graph) -> u64:
 	// Find the graph center by calculating every vertex's eccentricity
 	i64 best_eccentricity = -1;
 	u64 best_vertex = 0;
@@ -199,9 +197,7 @@ def part_1(u64x2[] connections) -> u64:
 	// Translate the internal index back into the original light ID
 	return graph.vertices[best_vertex];
 
-def part_2(u64x2[] connections) -> i64x2:
-	graph := build_graph(connections);
-
+def part_2(Graph graph) -> i64x2:
 	// Find an arbitrary corner (a vertex with exactly two neighbours).
 	u64 corner_a = 0;
 	bool found_corner = false;
@@ -275,5 +271,6 @@ def part_2(u64x2[] connections) -> i64x2:
 def main():
 	lines := read_lines("input.txt");
 	connections := parse_connections(lines);
-	print($"part_1: {part_1(connections)}\n");
-	print($"part_2: {part_2(connections)}\n");
+	graph := build_graph(connections);
+	print($"part_1: {part_1(graph)}\n");
+	print($"part_2: {part_2(graph)}\n");
