@@ -30,7 +30,7 @@ def split_at(str input, u8 at) -> str[]:
 def find_first(str haystack, str needle) -> u64?:
 	if haystack.len < needle.len:
 		return none;
-	for (i, _) in 0..(haystack.len - needle.len):
+	for (i, _) in 0..(haystack.len - needle.len + 1):
 		if haystack[i..(i + needle.len)] == needle:
 			return i;
 	return none;
