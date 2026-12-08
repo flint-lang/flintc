@@ -85,7 +85,7 @@ std::filesystem::path Parser::get_flintc_cache_path() {
         }
         return cache_path;
     } catch (const std::filesystem::filesystem_error &e) {
-        std::cerr << "Error: Could not create cache path: '" << cache_path.string() << "'" << std::endl;
+        std::cerr << RED << "Error" << DEFAULT << ": Could not create cache path: '" << cache_path.string() << "'" << std::endl;
         return std::filesystem::path();
     }
 }

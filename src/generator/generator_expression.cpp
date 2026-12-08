@@ -4283,7 +4283,7 @@ Generator::group_mapping Generator::Expression::generate_data_access( //
         }
     }
     if (!expr_val) {
-        std::cerr << "ERROR: expr_val is null" << std::endl;
+        std::cerr << RED << "Error" << DEFAULT << ": expr_val is null" << std::endl;
         THROW_BASIC_ERR(ERR_GENERATING);
         return std::nullopt;
     }

@@ -21,7 +21,7 @@ ScopeProfiler Profiler::start_scope(const std::string &task_name) {
 void Profiler::start_task(const std::string &task, const bool special_task) {
     // Ensure the task was not already started
     if (active_tasks.find(task) != active_tasks.end()) {
-        std::cerr << "Error: Task \"" << task << "\" was already started.\n";
+        std::cerr << RED << "Error" << DEFAULT << ": Task \"" << task << "\" was already started.\n";
         return;
     }
 
@@ -53,7 +53,7 @@ void Profiler::start_task(const std::string &task, const bool special_task) {
 void Profiler::end_task(const std::string &task) {
     // Ensure the task was started
     if (active_tasks.find(task) == active_tasks.end()) {
-        std::cerr << "Error: Task \"" << task << "\" was not started.\n";
+        std::cerr << RED << "Error" << DEFAULT << ": Task \"" << task << "\" was not started.\n";
         return;
     }
 

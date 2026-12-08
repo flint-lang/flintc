@@ -281,7 +281,7 @@ bool Linker::create_static_library(const std::vector<std::filesystem::path> &obj
         auto memberOrErr = llvm::NewArchiveMember::getFile(obj_file.string(), /*Deterministic=*/true);
 
         if (!memberOrErr) {
-            std::cerr << "Error: Unable to create archive member from " << obj_file << llvm::toString(memberOrErr.takeError()) << std::endl;
+            std::cerr << RED << "Error" << DEFAULT << ": Unable to create archive member from " << obj_file << llvm::toString(memberOrErr.takeError()) << std::endl;
             return false;
         }
 
@@ -311,7 +311,7 @@ bool Linker::create_static_library(const std::vector<std::filesystem::path> &obj
     );
 
     if (err) {
-        std::cerr << "Error: Failed to write archive: " << llvm::toString(std::move(err)) << std::endl;
+        std::cerr << RED << "Error" << DEFAULT << ": Failed to write archive: " << llvm::toString(std::move(err)) << std::endl;
         return false;
     }
 

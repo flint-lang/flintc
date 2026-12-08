@@ -58,7 +58,7 @@ std::optional<std::shared_ptr<DepNode>> Resolver::create_dependency_graph( //
             }
         }
         if (any_failed) {
-            std::cerr << "Error: Failed to process one or more dependencies" << std::endl;
+            std::cerr << RED << "Error" << DEFAULT << ": Failed to process one or more dependencies" << std::endl;
             return std::nullopt;
         }
 
@@ -195,7 +195,7 @@ bool Resolver::process_dependency_file(                                  //
         ASSERT(parser.has_value());
         std::optional<FileNode *> file = parser.value()->parse();
         if (!file.has_value()) {
-            std::cerr << "Error: File '" << file_hash.path.filename().string() << "' could not be parsed!" << std::endl;
+            std::cerr << RED << "Error" << DEFAULT << ": File '" << file_hash.path.filename().string() << "' could not be parsed!" << std::endl;
             return false;
         }
         // Save the file name, as the file itself moves its ownership in the call below

@@ -132,7 +132,7 @@ bool Generator::Module::generate_module(     //
     global_strings.clear();
     generating_builtin_module = false;
     if (!compilation_successful) {
-        std::cerr << "Error: Failed to generate builtin module '" << module_name << "'" << std::endl;
+        std::cerr << RED << "Error" << DEFAULT << ": Failed to generate builtin module '" << module_name << "'" << std::endl;
     }
     return compilation_successful;
 }

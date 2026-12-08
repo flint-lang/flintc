@@ -164,12 +164,12 @@ struct Package {
   private:
     static std::optional<FlintDep> parse_toml(const std::filesystem::path &path) {
         if (!std::filesystem::is_regular_file(path)) {
-            std::cerr << "Error: Unable to find file: " << path.string() << std::endl;
+            std::cerr << RED << "Error" << DEFAULT << ": Unable to find file: " << path.string() << std::endl;
             return std::nullopt;
         }
         const std::ifstream toml_ifstream(path, std::ios::binary);
         if (!toml_ifstream.is_open()) {
-            std::cerr << "Error: Unable to open file: " << path.string() << std::endl;
+            std::cerr << RED << "Error" << DEFAULT << ": Unable to open file: " << path.string() << std::endl;
             return std::nullopt;
         }
 
@@ -178,12 +178,12 @@ struct Package {
         const std::string toml_content = ss.str();
         const toml_result_t result = toml_parse(toml_content.data(), toml_content.length());
         if (!result.ok) {
-            std::cerr << "Error: Failed to parse file: " << path.string() << std::endl;
+            std::cerr << RED << "Error" << DEFAULT << ": Failed to parse file: " << path.string() << std::endl;
             return std::nullopt;
         }
         const toml_datum_t *root = &result.toptab;
         if (root->type != TOML_TABLE) {
-            std::cerr << "Error: Expected toptab to be a table in file: " << path.string() << std::endl;
+            std::cerr << RED << "Error" << DEFAULT << ": Expected toptab to be a table in file: " << path.string() << std::endl;
             return std::nullopt;
         }
 
@@ -197,7 +197,7 @@ struct Package {
             return package;
         }
         if (entries->key == NULL or entries->value == NULL) {
-            std::cerr << "Error: Cannot parse malformed toml file: " << path.string() << std::endl;
+            std::cerr << RED << "Error" << DEFAULT << ": Cannot parse malformed toml file: " << path.string() << std::endl;
             return std::nullopt;
         }
         for (size_t i = 0; i < static_cast<size_t>(entries->size); i++) {
@@ -224,7 +224,7 @@ struct Package {
                 }
                 continue;
             } else if (name == "Core") {
-                std::cerr << "Error: The 'flint.toml' file is not allowed to contain a '[Core]' table" << std::endl;
+                std::cerr << RED << "Error" << DEFAULT << ": The 'flint.toml' file is not allowed to contain a '[Core]' table" << std::endl;
                 return std::nullopt;
             }
 
@@ -256,18 +256,25 @@ struct Package {
             std::filesystem::path dep_root_dir;
             if (std::holds_alternative<std::string>(sha256_or_path.value())) {
                 const std::string sha256 = std::get<std::string>(sha256_or_path.value());
-                ASSERT(sha256.size() == 64);
+                if (sha256.size() != 64) {
+                    std::cerr << RED << "Error" << DEFAULT << ": Field '[" << name << "].sha256' defined in '" << path.string()
+                              << "' malformed\n";
+                    std::cerr << "       Expected hash to be exactly 64 characters long" << std::endl;
+                    return std::nullopt;
+                }
                 dep_root_dir = std::filesystem::current_path() / "flint" / ".pkg" / sha256;
                 if (!std::filesystem::is_directory(dep_root_dir)) {
-                    std::cerr << "Error: Dependency '" << name << "' defined in '" << path.string() << "' not found.\n";
+                    std::cerr << RED << "Error" << DEFAULT << ": Dependency '" << name << "' defined in '" << path.string()
+                              << "' not found\n";
+                    std::cerr << "       The directory '" << dep_root_dir.string() << "' does not exist\n";
                     std::cerr << "       Have you executed 'flint fetch' yet?" << std::endl;
                     return std::nullopt;
                 }
             } else {
                 dep_root_dir = std::get<std::filesystem::path>(sha256_or_path.value());
                 if (!std::filesystem::is_directory(dep_root_dir)) {
-                    std::cerr << "Error: Path '" << dep_root_dir.string() << "' defined in '" << path.string() << "' not found"
-                              << std::endl;
+                    std::cerr << RED << "Error" << DEFAULT << ": Path '" << dep_root_dir.string() << "' defined in '" << path.string()
+                              << "' not found" << std::endl;
                     return std::nullopt;
                 }
             }
@@ -275,7 +282,8 @@ struct Package {
             if (kind == "flint") {
                 const std::filesystem::path dep_toml_dir = dep_root_dir / "flint.toml";
                 if (!std::filesystem::is_regular_file(dep_toml_dir)) {
-                    std::cerr << "Error: Dependency '" << name << "' of kind 'flint' does not contain a 'flint.toml' file" << std::endl;
+                    std::cerr << RED << "Error" << DEFAULT << ": Dependency '" << name
+                              << "' of kind 'flint' does not contain a 'flint.toml' file" << std::endl;
                     return std::nullopt;
                 }
                 const std::optional<FlintDep> dep = parse_toml(dep_toml_dir);
@@ -287,8 +295,8 @@ struct Package {
             } else {
                 const std::filesystem::path dep_config_path = std::filesystem::current_path() / "flint" / "ext" / (name + ".toml");
                 if (!std::filesystem::is_regular_file(dep_config_path)) {
-                    std::cerr << "Error: Dependency '" << name << "' of kind '" << kind << "' is missing its configuration file at '"
-                              << dep_config_path.string() << "'" << std::endl;
+                    std::cerr << RED << "Error" << DEFAULT << ": Dependency '" << name << "' of kind '" << kind
+                              << "' is missing its configuration file at '" << dep_config_path.string() << "'" << std::endl;
                     return std::nullopt;
                 }
                 const ExtDep dep = {

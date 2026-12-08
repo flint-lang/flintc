@@ -294,7 +294,7 @@ std::optional<std::unique_ptr<llvm::Module>> Generator::generate_program_ir( //
     PTR_TY = llvm::PointerType::get(context, 0);
     Profiler::start_task("Generate builtin libraries");
     if (!Module::generate_modules()) {
-        std::cerr << "Error: Failed to generate builtin modules. aborting..." << std::endl;
+        std::cerr << RED << "Error" << DEFAULT << ": Failed to generate builtin modules. aborting..." << std::endl;
         abort();
     }
     Profiler::end_task("Generate builtin libraries");
