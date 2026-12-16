@@ -1,8 +1,10 @@
 #include "error/error.hpp"
 #include "error/error_type.hpp"
+#include "evaluator/value/array_value.hpp"
 #include "evaluator/value/bool_value.hpp"
 #include "evaluator/value/char_value.hpp"
 #include "evaluator/value/float_value.hpp"
+#include "evaluator/value/group_value.hpp"
 #include "evaluator/value/int_value.hpp"
 #include "evaluator/value/str_value.hpp"
 #include "generator/generator.hpp"
@@ -33,6 +35,7 @@
 #include "parser/type/vector_type.hpp"
 #include "llvm/IR/Constants.h"
 #include "llvm/IR/DerivedTypes.h"
+#include "llvm/IR/IRBuilder.h"
 
 #include <llvm/IR/Instructions.h>
 
@@ -2937,9 +2940,61 @@ Generator::group_mapping Generator::Expression::generate_comptime_value( //
         .length = comptime_node->length,
     };
     switch (comptime_node->value->get_variation()) {
-        case Value::Variation::ARRAY:
-            UNREACHABLE();
-            break;
+        case Value::Variation::ARRAY: {
+            const auto *const array = comptime_node->value->as<ArrayValue>();
+            const auto *const target = comptime_node->type->as<ArrayType>();
+            if (ctx.dest != nullptr) {
+                // Fixed-size array destination: store the elements inline into the destination slot
+                ASSERT(comptime_node->type->as<ArrayType>()->sizes.has_value());
+                const std::shared_ptr<Type> elem_type = comptime_node->type->as<ArrayType>()->type;
+                const auto &elem_info = IR::get_type(ctx.parent->getParent(), elem_type);
+                llvm::Type *const elem_ty = elem_info.is_complex ? PTR_TY : elem_info.type;
+                for (size_t i = 0; i < array->data.size(); i++) {
+                    const ComptimeNode elem(comptime_node->file_hash, pos, array->data.at(i), elem_type);
+                    const group_mapping generated = generate_comptime_value(builder, ctx, garbage, expr_depth, &elem);
+                    if (!generated.has_value() || generated.value().size() != 1) {
+                        return std::nullopt;
+                    }
+                    llvm::Value *const elem_ptr = builder.CreateGEP(elem_ty, ctx.dest, builder.getInt64(i), "comptime_elem");
+                    IR::aligned_store(builder, generated.value().front(), elem_ptr);
+                }
+                return std::vector<llvm::Value *>{ctx.dest};
+            }
+
+            // Dynamic array destination: allocate a new array in the heap and return a pointer to it
+            const auto &elem_info = IR::get_type(ctx.parent->getParent(), target->type);
+            llvm::Type *const elem_ty = elem_info.is_complex ? PTR_TY : elem_info.type;
+            const size_t element_size_in_bytes = Allocation::get_type_size(ctx.parent->getParent(), elem_ty);
+
+            ASSERT(array->sizes.size() == target->dimensionality);
+            llvm::Value *const length_array = Allocation::get(builder, ctx, "arr::idx::" + std::to_string(array->sizes.size()));
+            for (size_t i = 0; i < array->sizes.size(); i++) {
+                llvm::Value *const length_ptr = builder.CreateGEP(builder.getInt64Ty(), length_array, builder.getInt64(i));
+                IR::aligned_store(builder, builder.getInt64(array->sizes.at(i)), length_ptr);
+            }
+            llvm::Value *const dimensionality = builder.getInt64(array->sizes.size());
+            llvm::Value *const created_array = builder.CreateCall(                       //
+                Module::Array::array_manip_functions.at("create_arr"),                   //
+                {dimensionality, builder.getInt64(element_size_in_bytes), length_array}, //
+                "comptime_array"                                                         //
+            );
+
+            llvm::Type *const str_type = IR::get_type(ctx.parent->getParent(), Type::get_primitive_type("type.flint.str")).type;
+            llvm::Value *const dim_lengths_ptr = builder.CreateStructGEP(str_type, created_array, 1, "dim_lengths_ptr");
+            llvm::Value *const data_start = builder.CreateGEP(builder.getInt64Ty(), dim_lengths_ptr, dimensionality, "data_start");
+            for (size_t i = 0; i < array->data.size(); i++) {
+                const ComptimeNode elem(comptime_node->file_hash, pos, array->data.at(i), target->type);
+                const auto &generated = generate_comptime_value(builder, ctx, garbage, expr_depth, &elem);
+                if (!generated.has_value() || generated.value().size() != 1) {
+                    return std::nullopt;
+                }
+                llvm::Value *const elem_ptr = builder.CreateGEP(                                                  //
+                    builder.getInt8Ty(), data_start, builder.getInt64(i * element_size_in_bytes), "comptime_elem" //
+                );
+                IR::aligned_store(builder, generated.value().front(), elem_ptr);
+            }
+            return std::vector<llvm::Value *>{created_array};
+        }
         case Value::Variation::BOOL:
             return std::vector<llvm::Value *>{builder.getInt1(comptime_node->value->as<BoolValue>()->value)};
         case Value::Variation::CHAR:
@@ -2966,9 +3021,22 @@ Generator::group_mapping Generator::Expression::generate_comptime_value( //
             }
             break;
         }
-        case Value::Variation::GROUP:
-            UNREACHABLE();
-            break;
+        case Value::Variation::GROUP: {
+            const auto *const group = comptime_node->value->as<GroupValue>();
+            ASSERT(comptime_node->type->get_variation() == Type::Variation::GROUP);
+            const auto *const group_type = comptime_node->type->as<GroupType>();
+            ASSERT(group_type->types.size() == group->values.size());
+            std::vector<llvm::Value *> result;
+            for (size_t i = 0; i < group->values.size(); i++) {
+                const ComptimeNode elem(comptime_node->file_hash, pos, group->values.at(i), group_type->types.at(i));
+                const group_mapping generated = generate_comptime_value(builder, ctx, garbage, expr_depth, &elem);
+                if (!generated.has_value()) {
+                    return std::nullopt;
+                }
+                result.insert(result.end(), generated.value().begin(), generated.value().end());
+            }
+            return result;
+        }
         case Value::Variation::INT: {
             const APInt lit_int = comptime_node->value->as<IntValue>()->value;
             const std::string lit_type = comptime_node->type->to_string();

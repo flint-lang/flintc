@@ -1757,11 +1757,12 @@ bool Generator::Statement::generate_declaration( //
     llvm::Value *const alloca = Allocation::get(builder, ctx, var_name);
 
     const auto init_variation = declaration_node->initializer->get_variation();
-    const bool is_const_array_init =                                         //
-        declaration_node->type->get_variation() == Type::Variation::ARRAY && //
-        declaration_node->type->as<ArrayType>()->sizes.has_value() &&        //
-        (init_variation == ExpressionNode::Variation::ARRAY_INITIALIZER ||   //
-            init_variation == ExpressionNode::Variation::INLINE_ARRAY_INITIALIZER);
+    const bool is_const_array_init =                                                    //
+        declaration_node->type->get_variation() == Type::Variation::ARRAY               //
+        && declaration_node->type->as<ArrayType>()->sizes.has_value()                   //
+        && (init_variation == ExpressionNode::Variation::ARRAY_INITIALIZER              //
+               || init_variation == ExpressionNode::Variation::INLINE_ARRAY_INITIALIZER //
+               || init_variation == ExpressionNode::Variation::COMPTIME);
     if (is_const_array_init) {
         ctx.dest = alloca;
     }

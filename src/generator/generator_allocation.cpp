@@ -1,6 +1,8 @@
 #include "generator/generator.hpp"
 
 #include "error/error.hpp"
+#include "evaluator/value/array_value.hpp"
+#include "evaluator/value/group_value.hpp"
 #include "error/error_type.hpp"
 #include "parser/ast/expressions/call_node_expression.hpp"
 #include "parser/ast/expressions/callable_call_node_expression.hpp"
@@ -739,8 +741,41 @@ bool Generator::Allocation::generate_expression_allocations(              //
             }
             break;
         }
-        case ExpressionNode::Variation::COMPTIME:
+        case ExpressionNode::Variation::COMPTIME: {
+            const auto *const node = expression->as<ComptimeNode>();
+            // The comptime value tree may contain arrays, which need their lengths temp array in the frame
+            std::vector<const Value *> pending = {node->value.get()};
+            while (!pending.empty()) {
+                const Value *const value = pending.back();
+                pending.pop_back();
+                switch (value->get_variation()) {
+                    case Value::Variation::ARRAY: {
+                        const auto *const array = value->as<ArrayValue>();
+                        const std::string alloca_name = "arr::idx::" + std::to_string(array->sizes.size());
+                        bool found = false;
+                        for (const auto &p : struct_types) {
+                            if (p.first == alloca_name) {
+                                found = true;
+                                break;
+                            }
+                        }
+                        if (!found) {
+                            struct_types.emplace_back(alloca_name, llvm::ArrayType::get(builder.getInt64Ty(), array->sizes.size()));
+                        }
+                        break;
+                    }
+                    case Value::Variation::GROUP: {
+                        for (const auto &elem : value->as<GroupValue>()->values) {
+                            pending.push_back(elem.get());
+                        }
+                        break;
+                    }
+                    default:
+                        break;
+                }
+            }
             break;
+        }
         case ExpressionNode::Variation::DATA_ACCESS: {
             const auto *node = expression->as<DataAccessNode>();
             if (!generate_expression_allocations(builder, parent, scope, struct_types, node->base_expr.get())) {
