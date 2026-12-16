@@ -618,13 +618,16 @@ bool Analyzer::analyze_binop(Context &ctx, std::unique_ptr<ExpressionNode> &expr
         }
     }
 
-    // Check if binop can be compile-time evaluated
-    Env env;
-    if (Evaluator::eval_binop(ctx.parser, env, node) && env.result.has_value()) {
-        expr = std::make_unique<ComptimeNode>(                                                                 //
-            node->file_hash, PosTriple{node->line, node->column, node->length}, env.result.value(), expr->type //
-        );
-        return true;
+    // Check if binop can be compile-time evaluated, but only attempt it if both operands are comptime-known.
+    // The evaluator is not able to evaluate arbitrary runtime expressions and must not be invoked on them
+    if (node->left->is_comptime_known() && node->right->is_comptime_known()) {
+        Env env;
+        if (Evaluator::eval_binop(ctx.parser, env, node) && env.result.has_value()) {
+            expr = std::make_unique<ComptimeNode>(                                                                 //
+                node->file_hash, PosTriple{node->line, node->column, node->length}, env.result.value(), expr->type //
+            );
+            return true;
+        }
     }
 
     // Check it the binary operator is a `catch` keyword, if so the lhs should be a function call. We then set it's "has_catch"
