@@ -1,5 +1,6 @@
 #include "evaluator/evaluator.hpp"
 
+#include "assert.hpp"
 #include "evaluator/value/array_value.hpp"
 #include "evaluator/value/bool_value.hpp"
 #include "evaluator/value/char_value.hpp"
@@ -102,17 +103,28 @@ bool Evaluator::eval_stmt(Parser &parser, Env &env, StatementNode *const stmt) {
             break;
         }
         case StatementNode::Variation::BREAK:
+            // TODO
+            UNREACHABLE();
             break;
         case StatementNode::Variation::CALL:
+            // TODO
             UNREACHABLE();
             break;
         case StatementNode::Variation::CALLABLE_CALL:
+            // TODO
+            UNREACHABLE();
             break;
         case StatementNode::Variation::CATCH:
+            // TODO
+            UNREACHABLE();
             break;
         case StatementNode::Variation::CONTINUE:
+            // TODO
+            UNREACHABLE();
             break;
         case StatementNode::Variation::DATA_FIELD_ASSIGNMENT:
+            // TODO
+            UNREACHABLE();
             break;
         case StatementNode::Variation::DECLARATION: {
             auto *const node = stmt->as<DeclarationNode>();
@@ -123,18 +135,32 @@ bool Evaluator::eval_stmt(Parser &parser, Env &env, StatementNode *const stmt) {
             break;
         }
         case StatementNode::Variation::DO_WHILE:
+            // TODO
+            UNREACHABLE();
             break;
         case StatementNode::Variation::ENHANCED_FOR_LOOP:
+            // TODO
+            UNREACHABLE();
             break;
         case StatementNode::Variation::FOR_LOOP:
+            // TODO
+            UNREACHABLE();
             break;
         case StatementNode::Variation::GROUP_ASSIGNMENT:
+            // TODO
+            UNREACHABLE();
             break;
         case StatementNode::Variation::GROUP_DECLARATION:
+            // TODO
+            UNREACHABLE();
             break;
         case StatementNode::Variation::GROUPED_ARRAY_ASSIGNMENT:
+            // TODO
+            UNREACHABLE();
             break;
         case StatementNode::Variation::GROUPED_DATA_FIELD_ASSIGNMENT:
+            // TODO
+            UNREACHABLE();
             break;
         case StatementNode::Variation::IF: {
             auto *const node = stmt->as<IfNode>();
@@ -168,6 +194,8 @@ bool Evaluator::eval_stmt(Parser &parser, Env &env, StatementNode *const stmt) {
             break;
         } break;
         case StatementNode::Variation::INSTANCE_CALL:
+            // TODO
+            UNREACHABLE();
             break;
         case StatementNode::Variation::RETURN: {
             const auto *node = stmt->as<ReturnNode>();
@@ -179,12 +207,20 @@ bool Evaluator::eval_stmt(Parser &parser, Env &env, StatementNode *const stmt) {
             break;
         }
         case StatementNode::Variation::SWITCH:
+            // TODO
+            UNREACHABLE();
             break;
         case StatementNode::Variation::THROW:
+            // TODO
+            UNREACHABLE();
             break;
         case StatementNode::Variation::UNARY_OP:
+            // TODO
+            UNREACHABLE();
             break;
         case StatementNode::Variation::WHILE:
+            // TODO
+            UNREACHABLE();
             break;
     }
     return true;
@@ -285,52 +321,84 @@ bool Evaluator::eval_expr(Parser &parser, Env &env, ExpressionNode *const expr, 
             break;
         }
         case ExpressionNode::Variation::CALLABLE_CALL:
+            // TODO
+            UNREACHABLE();
             break;
-        case ExpressionNode::Variation::COMPTIME: {
+        case ExpressionNode::Variation::COMPTIME:
             ASSERT(mode == Mode::RVALUE);
             env.result = expr->as<ComptimeNode>()->value;
             return true;
-        }
         case ExpressionNode::Variation::DATA_ACCESS:
-            break;
-        case ExpressionNode::Variation::GROUP_EXPRESSION:
-            break;
-        case ExpressionNode::Variation::GROUPED_ARRAY_ACCESS:
-            break;
-        case ExpressionNode::Variation::GROUPED_DATA_ACCESS:
-            break;
-        case ExpressionNode::Variation::FUNCTION_REFERENCE:
-            break;
-        case ExpressionNode::Variation::INITIALIZER:
-            break;
-        case ExpressionNode::Variation::INLINE_ARRAY_INITIALIZER: {
+            // TODO
             UNREACHABLE();
             break;
-        }
+        case ExpressionNode::Variation::GROUP_EXPRESSION:
+            // TODO
+            UNREACHABLE();
+            break;
+        case ExpressionNode::Variation::GROUPED_ARRAY_ACCESS:
+            // TODO
+            UNREACHABLE();
+            break;
+        case ExpressionNode::Variation::GROUPED_DATA_ACCESS:
+            // TODO
+            UNREACHABLE();
+            break;
+        case ExpressionNode::Variation::FUNCTION_REFERENCE:
+            // TODO
+            UNREACHABLE();
+            break;
+        case ExpressionNode::Variation::INITIALIZER:
+            // TODO
+            UNREACHABLE();
+            break;
+        case ExpressionNode::Variation::INLINE_ARRAY_INITIALIZER:
+            UNREACHABLE();
+            break;
         case ExpressionNode::Variation::INSTANCE_CALL:
+            // TODO
+            UNREACHABLE();
             break;
         case ExpressionNode::Variation::LITERAL:
             ASSERT(mode == Mode::RVALUE);
             return eval_literal(env, expr->as<LiteralNode>());
         case ExpressionNode::Variation::OPTIONAL_CHAIN:
+            // TODO
+            UNREACHABLE();
             break;
         case ExpressionNode::Variation::OPTIONAL_UNWRAP:
+            // TODO
+            UNREACHABLE();
             break;
         case ExpressionNode::Variation::RANGE_EXPRESSION:
+            // TODO
+            UNREACHABLE();
             break;
         case ExpressionNode::Variation::STRING_INTERPOLATION:
+            // TODO
+            UNREACHABLE();
             break;
         case ExpressionNode::Variation::SWITCH_EXPRESSION:
+            // TODO
+            UNREACHABLE();
             break;
         case ExpressionNode::Variation::SWITCH_DEFAULT:
+            // TODO
+            UNREACHABLE();
             break;
         case ExpressionNode::Variation::SWITCH_MATCH:
+            // TODO
+            UNREACHABLE();
             break;
         case ExpressionNode::Variation::TYPE_CAST:
             return eval_expr(parser, env, expr->as<TypeCastNode>()->expr.get(), mode);
         case ExpressionNode::Variation::TYPE:
+            // TODO
+            UNREACHABLE();
             break;
         case ExpressionNode::Variation::UNARY_OP:
+            // TODO
+            UNREACHABLE();
             break;
         case ExpressionNode::Variation::VARIABLE: {
             std::optional<std::shared_ptr<Value> *> addr = env.lookup(expr->as<VariableNode>()->name);
@@ -352,8 +420,12 @@ bool Evaluator::eval_expr(Parser &parser, Env &env, ExpressionNode *const expr, 
             return true;
         }
         case ExpressionNode::Variation::VARIANT_EXTRACTION:
+            // TODO
+            UNREACHABLE();
             break;
         case ExpressionNode::Variation::VARIANT_UNWRAP:
+            // TODO
+            UNREACHABLE();
             break;
     }
     return true;
