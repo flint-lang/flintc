@@ -1,0 +1,11 @@
+use Core.print
+
+def swap_first(mut i32[] x, mut i32[] y):
+	(x[0], y[0]) = (y[0], x[0]);
+
+def main():
+	i32[] x = i32[3](10);
+	i32[] y = i32[3](20);
+	swap_first(x, y);
+	print($"x.[0, 1, 2] = {x.[0, 1, 2]}\n");
+	print($"y.[0, 1, 2] = {y.[0, 1, 2]}\n");

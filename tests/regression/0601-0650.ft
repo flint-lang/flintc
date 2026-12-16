@@ -9,3 +9,13 @@ test "0602":
 	str path = "regression/0601-0650";
 	str file = "0602.ft";
 	test_file_ok($"{path}/{file}", "obj.get_at(10) = 100\nobj.get_at(11) = 0\n");
+
+test "0603":
+	str path = "regression/0601-0650";
+	str file = "0603.ft";
+	test_file_ok($"{path}/{file}", "d.values.len = 1\nd.values[0] = 10\n");
+
+test "0604":
+	str path = "regression/0601-0650";
+	str file = "0604.ft";
+	test_file_ok($"{path}/{file}", "x.[0, 1, 2] = (20, 10, 10)\ny.[0, 1, 2] = (10, 20, 20)\n");

@@ -202,7 +202,7 @@ bool Analyzer::analyze_statement(Context &ctx, StatementNode &statement) {
     local_ctx.length = statement.length;
     switch (statement.get_variation()) {
         case StatementNode::Variation::ARRAY_ASSIGNMENT: {
-            auto *node = statement.as<ArrayAssignmentNode>();
+            auto *const node = statement.as<ArrayAssignmentNode>();
             if (!analyze_expression(local_ctx, node->base_expr)) {
                 return false;
             }
@@ -229,7 +229,7 @@ bool Analyzer::analyze_statement(Context &ctx, StatementNode &statement) {
             break;
         }
         case StatementNode::Variation::ASSIGNMENT: {
-            auto *node = statement.as<AssignmentNode>();
+            auto *const node = statement.as<AssignmentNode>();
             if (!analyze_expression(local_ctx, node->expression, node->type)) {
                 return false;
             }
@@ -245,7 +245,7 @@ bool Analyzer::analyze_statement(Context &ctx, StatementNode &statement) {
         case StatementNode::Variation::BREAK:
             break;
         case StatementNode::Variation::CALL: {
-            auto *node = statement.as<CallNodeStatement>();
+            auto *const node = statement.as<CallNodeStatement>();
             for (auto &arg : node->arguments) {
                 if (node->function->visibility == FunctionNode::Visibility::EXTERN) {
                     local_ctx.level = ContextLevel::EXTERNAL;
@@ -271,7 +271,7 @@ bool Analyzer::analyze_statement(Context &ctx, StatementNode &statement) {
             break;
         }
         case StatementNode::Variation::CALLABLE_CALL: {
-            auto *node = statement.as<CallableCallNodeStatement>();
+            auto *const node = statement.as<CallableCallNodeStatement>();
             for (auto &arg : node->arguments) {
                 if (!analyze_expression(local_ctx, arg.first)) {
                     return false;
@@ -280,7 +280,7 @@ bool Analyzer::analyze_statement(Context &ctx, StatementNode &statement) {
             break;
         }
         case StatementNode::Variation::CATCH: {
-            auto *node = statement.as<CatchNode>();
+            auto *const node = statement.as<CatchNode>();
             if (!analyze_scope(local_ctx, *node->scope)) {
                 return false;
             }
@@ -295,7 +295,7 @@ bool Analyzer::analyze_statement(Context &ctx, StatementNode &statement) {
         case StatementNode::Variation::CONTINUE:
             break;
         case StatementNode::Variation::DATA_FIELD_ASSIGNMENT: {
-            auto *node = statement.as<DataFieldAssignmentNode>();
+            auto *const node = statement.as<DataFieldAssignmentNode>();
             if (!analyze_expression(local_ctx, node->base_expr)) {
                 return false;
             }
@@ -312,7 +312,7 @@ bool Analyzer::analyze_statement(Context &ctx, StatementNode &statement) {
             break;
         }
         case StatementNode::Variation::DECLARATION: {
-            auto *node = statement.as<DeclarationNode>();
+            auto *const node = statement.as<DeclarationNode>();
             if (!analyze_expression(local_ctx, node->initializer)) {
                 return false;
             }
@@ -329,7 +329,7 @@ bool Analyzer::analyze_statement(Context &ctx, StatementNode &statement) {
             break;
         }
         case StatementNode::Variation::DO_WHILE: {
-            auto *node = statement.as<DoWhileNode>();
+            auto *const node = statement.as<DoWhileNode>();
             if (!analyze_expression(local_ctx, node->condition)) {
                 return false;
             }
@@ -339,7 +339,7 @@ bool Analyzer::analyze_statement(Context &ctx, StatementNode &statement) {
             break;
         }
         case StatementNode::Variation::ENHANCED_FOR_LOOP: {
-            auto *node = statement.as<EnhForLoopNode>();
+            auto *const node = statement.as<EnhForLoopNode>();
             if (!analyze_expression(local_ctx, node->iterable)) {
                 return false;
             }
@@ -349,7 +349,7 @@ bool Analyzer::analyze_statement(Context &ctx, StatementNode &statement) {
             break;
         }
         case StatementNode::Variation::FOR_LOOP: {
-            auto *node = statement.as<ForLoopNode>();
+            auto *const node = statement.as<ForLoopNode>();
             if (!analyze_scope(local_ctx, *node->definition_scope)) {
                 return false;
             }
@@ -365,14 +365,19 @@ bool Analyzer::analyze_statement(Context &ctx, StatementNode &statement) {
             break;
         }
         case StatementNode::Variation::GROUP_ASSIGNMENT: {
-            auto *node = statement.as<GroupAssignmentNode>();
+            auto *const node = statement.as<GroupAssignmentNode>();
+            for (auto &assignee : node->assignees) {
+                if (!analyze_expression(local_ctx, assignee)) {
+                    return false;
+                }
+            }
             if (!analyze_expression(local_ctx, node->expression)) {
                 return false;
             }
             break;
         }
         case StatementNode::Variation::GROUP_DECLARATION: {
-            auto *node = statement.as<GroupDeclarationNode>();
+            auto *const node = statement.as<GroupDeclarationNode>();
             if (!analyze_expression(local_ctx, node->initializer)) {
                 return false;
             }
@@ -394,7 +399,7 @@ bool Analyzer::analyze_statement(Context &ctx, StatementNode &statement) {
             break;
         }
         case StatementNode::Variation::GROUPED_ARRAY_ASSIGNMENT: {
-            auto *node = statement.as<GroupedArrayAssignmentNode>();
+            auto *const node = statement.as<GroupedArrayAssignmentNode>();
             if (!analyze_expression(local_ctx, node->base_expr)) {
                 return false;
             }
@@ -435,7 +440,7 @@ bool Analyzer::analyze_statement(Context &ctx, StatementNode &statement) {
             break;
         }
         case StatementNode::Variation::GROUPED_DATA_FIELD_ASSIGNMENT: {
-            auto *node = statement.as<GroupedDataFieldAssignmentNode>();
+            auto *const node = statement.as<GroupedDataFieldAssignmentNode>();
             if (!analyze_expression(local_ctx, node->base_expr)) {
                 return false;
             }
@@ -456,7 +461,7 @@ bool Analyzer::analyze_statement(Context &ctx, StatementNode &statement) {
             break;
         }
         case StatementNode::Variation::IF: {
-            auto *node = statement.as<IfNode>();
+            auto *const node = statement.as<IfNode>();
             if (!analyze_expression(local_ctx, node->condition)) {
                 return false;
             }
@@ -477,7 +482,7 @@ bool Analyzer::analyze_statement(Context &ctx, StatementNode &statement) {
             break;
         }
         case StatementNode::Variation::INSTANCE_CALL: {
-            auto *node = statement.as<InstanceCallNodeStatement>();
+            auto *const node = statement.as<InstanceCallNodeStatement>();
             for (auto &arg : node->arguments) {
                 if (node->function->visibility == FunctionNode::Visibility::EXTERN) {
                     local_ctx.level = ContextLevel::EXTERNAL;
@@ -503,7 +508,7 @@ bool Analyzer::analyze_statement(Context &ctx, StatementNode &statement) {
             break;
         }
         case StatementNode::Variation::RETURN: {
-            auto *node = statement.as<ReturnNode>();
+            auto *const node = statement.as<ReturnNode>();
             if (!node->return_value.has_value()) {
                 break;
             }
@@ -523,7 +528,7 @@ bool Analyzer::analyze_statement(Context &ctx, StatementNode &statement) {
             break;
         }
         case StatementNode::Variation::SWITCH: {
-            auto *node = statement.as<SwitchStatement>();
+            auto *const node = statement.as<SwitchStatement>();
             if (!analyze_expression(local_ctx, node->switcher)) {
                 return false;
             }
@@ -550,21 +555,21 @@ bool Analyzer::analyze_statement(Context &ctx, StatementNode &statement) {
             break;
         }
         case StatementNode::Variation::THROW: {
-            auto *node = statement.as<ThrowNode>();
+            auto *const node = statement.as<ThrowNode>();
             if (!analyze_expression(local_ctx, node->throw_value)) {
                 return false;
             }
             break;
         }
         case StatementNode::Variation::UNARY_OP: {
-            auto *node = statement.as<UnaryOpStatement>();
+            auto *const node = statement.as<UnaryOpStatement>();
             if (!analyze_expression(local_ctx, node->operand)) {
                 return false;
             }
             break;
         }
         case StatementNode::Variation::WHILE: {
-            auto *node = statement.as<WhileNode>();
+            auto *const node = statement.as<WhileNode>();
             if (!analyze_expression(local_ctx, node->condition)) {
                 return false;
             }

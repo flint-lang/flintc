@@ -301,6 +301,12 @@ bool Generator::Allocation::generate_allocations(                        //
             }
             case StatementNode::Variation::GROUP_ASSIGNMENT: {
                 const auto *node = statement->as<GroupAssignmentNode>();
+                for (const auto &assignee : node->assignees) {
+                    if (!generate_expression_allocations(builder, parent, scope, struct_types, assignee.get())) {
+                        THROW_BASIC_ERR(ERR_GENERATING);
+                        return false;
+                    }
+                }
                 if (!generate_expression_allocations(builder, parent, scope, struct_types, node->expression.get())) {
                     THROW_BASIC_ERR(ERR_GENERATING);
                     return false;
