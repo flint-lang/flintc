@@ -38,6 +38,29 @@ class ArrayValue : public Value {
         return Variation::ARRAY;
     }
 
+    std::string to_string() const override {
+        std::stringstream ss;
+        const auto *arr_type = type->as<ArrayType>();
+        ss << arr_type->type;
+        ss << "[";
+        for (size_t i = 0; i < sizes.size(); i++) {
+            if (i > 0) {
+                ss << ", ";
+            }
+            ss << std::to_string(sizes.at(i));
+        }
+        ss << "]";
+        ss << "{";
+        for (size_t i = 0; i < data.size(); i++) {
+            if (i > 0) {
+                ss << ", ";
+            }
+            ss << data.at(i)->to_string();
+        }
+        ss << "}";
+        return ss.str();
+    }
+
     /// @function `get_value_at`
     /// @brief Returns a reference to the value stored at the given index
     ///

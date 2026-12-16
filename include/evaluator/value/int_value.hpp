@@ -15,6 +15,10 @@ class IntValue : public Value {
         return Variation::INT;
     }
 
+    std::string to_string() const override {
+        return value.to_string();
+    }
+
     /// @var `value`
     /// @brief The compile-time integer value
     APInt value;

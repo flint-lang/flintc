@@ -14,6 +14,10 @@ class StrValue : public Value {
         return Variation::STR;
     }
 
+    std::string to_string() const override {
+        return "\"" + value + "\"";
+    }
+
     /// @var `value`
     /// @brief The compile-time string value
     std::string value;

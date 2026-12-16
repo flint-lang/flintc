@@ -20,6 +20,7 @@ class Value {
         BOOL,
         CHAR,
         FLOAT,
+        GROUP,
         INT,
         STR,
     };
@@ -29,6 +30,12 @@ class Value {
     ///
     /// @return `Variation` The variation of this value
     virtual Variation get_variation() const = 0;
+
+    /// @function `to_string`
+    /// @brief Converts this value to its string representation
+    ///
+    /// @return `std::string` The string representation of this comptime value
+    virtual std::string to_string() const = 0;
 
     /// @function `as`
     /// @brief Casts this value to the requested value, but the requested value must be a child type of this class

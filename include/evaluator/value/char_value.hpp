@@ -14,6 +14,10 @@ class CharValue : public Value {
         return Variation::CHAR;
     }
 
+    std::string to_string() const override {
+        return "'" + std::string(value, 1) + "'";
+    }
+
     /// @var `value`
     /// @brief The compile-time character value
     char value;

@@ -15,6 +15,10 @@ class FloatValue : public Value {
         return Variation::FLOAT;
     }
 
+    std::string to_string() const override {
+        return value.to_string();
+    }
+
     /// @var `value`
     /// @brief The compile-time floating point value
     APFloat value;

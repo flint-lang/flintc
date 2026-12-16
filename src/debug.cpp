@@ -1,10 +1,6 @@
 #include "debug.hpp"
 
-#include "evaluator/value/bool_value.hpp"
-#include "evaluator/value/char_value.hpp"
-#include "evaluator/value/float_value.hpp"
-#include "evaluator/value/int_value.hpp"
-#include "evaluator/value/str_value.hpp"
+#include "evaluator/value/group_value.hpp"
 #include "globals.hpp"
 #include "lexer/lexer_utils.hpp"
 #include "parser/ast/definitions/definition_node.hpp"
@@ -490,39 +486,35 @@ namespace Debug {
             Local::print_header(indent_lvl, bits, "Comptime Value ");
             switch (comptime.value->get_variation()) {
                 case Value::Variation::ARRAY:
-                    std::cout << comptime.type->to_string() << ": Array value not shown here" << std::endl;
+                    std::cout << comptime.type->to_string() << ": " << comptime.value->to_string() << std::endl;
                     break;
-                case Value::Variation::BOOL: {
-                    auto *const value = comptime.value->as<BoolValue>();
-                    std::cout << "[bool->" << comptime.type->to_string() << "]: ";
-                    if (value->value) {
-                        std::cout << "true";
-                    } else {
-                        std::cout << "false";
+                case Value::Variation::BOOL:
+                    std::cout << "[bool->" << comptime.type->to_string() << "]: " << comptime.value->to_string() << std::endl;
+                    break;
+                case Value::Variation::CHAR:
+                    std::cout << "[char->" << comptime.type->to_string() << "]: " << comptime.value->to_string() << std::endl;
+                    break;
+                case Value::Variation::FLOAT:
+                    std::cout << "[float->" << comptime.type->to_string() << "]: " << comptime.value->to_string() << std::endl;
+                    break;
+                case Value::Variation::GROUP: {
+                    auto *const value = comptime.value->as<GroupValue>();
+                    std::cout << "[";
+                    for (size_t i = 0; i < value->values.size(); i++) {
+                        if (i > 0) {
+                            std::cout << ", ";
+                        }
+                        std::cout << value->type->to_string();
                     }
-                    std::cout << std::endl;
+                    std::cout << "]: " << value->to_string() << std::endl;
                     break;
                 }
-                case Value::Variation::CHAR: {
-                    auto *const value = comptime.value->as<CharValue>();
-                    std::cout << "[char->" << comptime.type->to_string() << "]: '" << std::string(1, value->value) << "'" << std::endl;
+                case Value::Variation::INT:
+                    std::cout << "[int->" << comptime.type->to_string() << "]: " << comptime.value->to_string() << std::endl;
                     break;
-                }
-                case Value::Variation::FLOAT: {
-                    auto *const value = comptime.value->as<FloatValue>();
-                    std::cout << "[float->" << comptime.type->to_string() << "]: " << value->value.to_string() << std::endl;
+                case Value::Variation::STR:
+                    std::cout << "[str->" << comptime.type->to_string() << "]: " << comptime.value->to_string() << std::endl;
                     break;
-                }
-                case Value::Variation::INT: {
-                    auto *const value = comptime.value->as<IntValue>();
-                    std::cout << "[int->" << comptime.type->to_string() << "]: " << value->value.to_string() << std::endl;
-                    break;
-                }
-                case Value::Variation::STR: {
-                    auto *const value = comptime.value->as<StrValue>();
-                    std::cout << "[str->" << comptime.type->to_string() << "]: \"" << value->value << "\"" << std::endl;
-                    break;
-                }
             }
         }
 

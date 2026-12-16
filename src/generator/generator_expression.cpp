@@ -2966,6 +2966,9 @@ Generator::group_mapping Generator::Expression::generate_comptime_value( //
             }
             break;
         }
+        case Value::Variation::GROUP:
+            UNREACHABLE();
+            break;
         case Value::Variation::INT: {
             const APInt lit_int = comptime_node->value->as<IntValue>()->value;
             const std::string lit_type = comptime_node->type->to_string();

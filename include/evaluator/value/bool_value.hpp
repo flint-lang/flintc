@@ -14,6 +14,10 @@ class BoolValue : public Value {
         return Variation::BOOL;
     }
 
+    std::string to_string() const override {
+        return value ? "true" : "false";
+    }
+
     /// @var `value`
     /// @brief The compile-time boolean value
     bool value;
