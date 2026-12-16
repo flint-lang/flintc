@@ -5,6 +5,7 @@
 #include "evaluator/value/bool_value.hpp"
 #include "evaluator/value/char_value.hpp"
 #include "evaluator/value/float_value.hpp"
+#include "evaluator/value/group_value.hpp"
 #include "evaluator/value/int_value.hpp"
 #include "evaluator/value/str_value.hpp"
 #include "parser/ast/expressions/array_access_node.hpp"
@@ -146,10 +147,25 @@ bool Evaluator::eval_stmt(Parser &parser, Env &env, StatementNode *const stmt) {
             // TODO
             UNREACHABLE();
             break;
-        case StatementNode::Variation::GROUP_ASSIGNMENT:
-            // TODO
-            UNREACHABLE();
+        case StatementNode::Variation::GROUP_ASSIGNMENT: {
+            auto *const node = stmt->as<GroupAssignmentNode>();
+            if (!eval_expr(parser, env, node->expression.get(), Mode::RVALUE) || !env.result.has_value()) {
+                return false;
+            }
+            ASSERT(env.result.value()->get_variation() == Value::Variation::GROUP);
+            const std::vector<std::shared_ptr<Value>> values = env.result.value()->as<GroupValue>()->values;
+            env.result = std::nullopt;
+            ASSERT(values.size() == node->assignees.size());
+            for (size_t i = 0; i < values.size(); i++) {
+                if (!eval_expr(parser, env, node->assignees.at(i).get(), Mode::LVALUE) || env.lvalue_stack.empty()) {
+                    return false;
+                }
+                std::shared_ptr<Value> *const slot = env.lvalue_stack.top();
+                env.lvalue_stack.pop();
+                *slot = values.at(i);
+            }
             break;
+        }
         case StatementNode::Variation::GROUP_DECLARATION:
             // TODO
             UNREACHABLE();
@@ -343,10 +359,19 @@ bool Evaluator::eval_expr(Parser &parser, Env &env, ExpressionNode *const expr, 
             // TODO
             UNREACHABLE();
             break;
-        case ExpressionNode::Variation::GROUP_EXPRESSION:
-            // TODO
-            UNREACHABLE();
+        case ExpressionNode::Variation::GROUP_EXPRESSION: {
+            ASSERT(mode == Mode::RVALUE);
+            auto *const node = expr->as<GroupExpressionNode>();
+            std::vector<std::shared_ptr<Value>> results;
+            for (const auto &e : node->expressions) {
+                if (!eval_expr(parser, env, e.get(), mode) || !env.result.has_value()) {
+                    return false;
+                }
+                results.emplace_back(env.result.value());
+            }
+            env.result = std::make_shared<GroupValue>(expr->file_hash.get_namespace(), results);
             break;
+        }
         case ExpressionNode::Variation::GROUPED_ARRAY_ACCESS:
             // TODO
             UNREACHABLE();
