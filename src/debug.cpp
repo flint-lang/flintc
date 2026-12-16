@@ -498,15 +498,7 @@ namespace Debug {
                     std::cout << "[float->" << comptime.type->to_string() << "]: " << comptime.value->to_string() << std::endl;
                     break;
                 case Value::Variation::GROUP: {
-                    auto *const value = comptime.value->as<GroupValue>();
-                    std::cout << "[";
-                    for (size_t i = 0; i < value->values.size(); i++) {
-                        if (i > 0) {
-                            std::cout << ", ";
-                        }
-                        std::cout << value->type->to_string();
-                    }
-                    std::cout << "]: " << value->to_string() << std::endl;
+                    std::cout << comptime.value->type->to_string() << ": " << comptime.value->to_string() << std::endl;
                     break;
                 }
                 case Value::Variation::INT:

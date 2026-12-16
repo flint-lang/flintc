@@ -41,7 +41,7 @@ class ArrayValue : public Value {
     std::string to_string() const override {
         std::stringstream ss;
         const auto *arr_type = type->as<ArrayType>();
-        ss << arr_type->type;
+        ss << arr_type->type->to_string();
         ss << "[";
         for (size_t i = 0; i < sizes.size(); i++) {
             if (i > 0) {

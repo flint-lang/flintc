@@ -30,7 +30,7 @@ class GroupValue : public Value {
         std::string str = "(";
         for (size_t i = 0; i < values.size(); i++) {
             if (i > 0) {
-                str += ",";
+                str += ", ";
             }
             str += values.at(i)->to_string();
         }
