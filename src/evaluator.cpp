@@ -258,7 +258,18 @@ bool Evaluator::eval_expr(Parser &parser, Env &env, ExpressionNode *const expr, 
             if (!target.has_value()) {
                 return false;
             }
-            env.result = *target.value();
+            switch (mode) {
+                case Mode::RVALUE:
+                    env.result = *target.value();
+                    break;
+                case Mode::LVALUE:
+                    env.lvalue_stack.emplace(target.value());
+                    break;
+                case Mode::RLVALUE:
+                    env.result = *target.value();
+                    env.lvalue_stack.emplace(target.value());
+                    break;
+            }
             break;
         }
         case ExpressionNode::Variation::ARRAY_INITIALIZER: {
