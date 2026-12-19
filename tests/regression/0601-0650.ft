@@ -44,7 +44,7 @@ test "0607":
 test "0608":
 	str path = "regression/0601-0650";
 	str file = "0608.ft";
-	test_file_fail($"{path}/{file}", "Comptime Error: Comptime assertion failed\n  │ » Failed condition: 10 + 20 < 25\n  └─┬── Name ──┬─────── Location of Call ───────┐\n    ├ assert     test_files/test_minimal.ft:4:5 ┤\n    ├ wrapper    test_files/test_minimal.ft:8:5 ┤\n    └ _main      test_files/test_minimal.ft:6:1 ┘\n");
+	test_file_fail($"{path}/{file}", "Comptime Error: Comptime assertion failed\n  │ » Failed condition: 10 + 20 < 25\n  └─┬── Name ──┬──────── Location of Call ────────┐\n    ├ assert     regression/0601-0650/0608.ft:4:5 ┤\n    ├ wrapper    regression/0601-0650/0608.ft:8:5 ┤\n    └ _main      regression/0601-0650/0608.ft:6:1 ┘\n");
 
 test "0609":
 	str path = "regression/0601-0650";
