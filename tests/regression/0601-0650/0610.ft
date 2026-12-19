@@ -1,0 +1,14 @@
+use Core.print
+
+def wrapper():
+	i32 x = -5;
+	i32 y = -x;
+	bool b = true;
+	bool cond = not b;
+	x++;
+	y--;
+	print($"(x, y, b, cond) = {(x, y, b, cond)}\n");
+
+def main():
+	@wrapper();
+	wrapper();

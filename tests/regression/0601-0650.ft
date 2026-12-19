@@ -53,3 +53,11 @@ test "0609":
 	(exit_code, output) := system_command("./main");
 	assert(exit_code == 0);
 	assert(output == "(x, hi) = (10, Hello)\n");
+
+test "0610":
+	str path = "regression/0601-0650";
+	str file = "0610.ft";
+	_ = compile_v(none, $"{path}/{file}", str[_]{}, 0, "(x, y, b, cond) = (-4, 4, true, false)\n");
+	(exit_code, output) := system_command("./main");
+	assert(exit_code == 0);
+	assert(output == "(x, y, b, cond) = (-4, 4, true, false)\n");

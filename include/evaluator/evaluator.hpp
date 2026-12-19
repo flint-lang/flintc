@@ -95,6 +95,17 @@ class Evaluator {
     /// @return `bool` Whether the string interpolation was fully evaluated or failed
     [[nodiscard]] static bool eval_string_interpolation(Parser &parser, Env &env, StringInterpolationNode *const interpol);
 
+    /// @function `eval_unary_op`
+    /// @brief Evaluates the given unary operator and returns the compile-time value resulting from it
+    ///
+    /// @param `parser` The parser instance in which to evaluate the given unary operation. Needed for on-demand parsing
+    /// @param `env` The environment of the evaluation containing variables etc
+    /// @param `unary_op` The unary operator expression to evaluate
+    /// @param `unary_node` The base ASTNode needed for positional information, as the `unary_op` is the abstract base class which does not
+    ///                     inherit from `ASTNode`
+    /// @return `bool` Whether the unary operation was fully evaluated or failed
+    [[nodiscard]] static bool eval_unary_op(Parser &parser, Env &env, UnaryOpBase *const unary_op, ASTNode *const unary_node);
+
     /// @function `eval_binop`
     /// @brief Evaluates the given binary operator expression and returns the compile-time value resulting from it
     ///

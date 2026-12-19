@@ -362,9 +362,7 @@ bool Evaluator::eval_stmt(Parser &parser, Env &env, StatementNode *const stmt) {
             UNREACHABLE();
             break;
         case StatementNode::Variation::UNARY_OP:
-            // TODO
-            UNREACHABLE();
-            break;
+            return eval_unary_op(parser, env, stmt->as<UnaryOpStatement>(), stmt->as<UnaryOpStatement>());
         case StatementNode::Variation::WHILE:
             // TODO
             UNREACHABLE();
@@ -582,9 +580,8 @@ bool Evaluator::eval_expr(Parser &parser, Env &env, ExpressionNode *const expr, 
             UNREACHABLE();
             break;
         case ExpressionNode::Variation::UNARY_OP:
-            // TODO
-            UNREACHABLE();
-            break;
+            ASSERT(mode == Mode::RVALUE);
+            return eval_unary_op(parser, env, expr->as<UnaryOpExpression>(), expr->as<UnaryOpExpression>());
         case ExpressionNode::Variation::VARIABLE: {
             std::optional<std::shared_ptr<Value> *> addr = env.lookup(expr->as<VariableNode>()->name);
             if (!addr.has_value()) {
@@ -636,6 +633,94 @@ bool Evaluator::eval_string_interpolation(Parser &parser, Env &env, StringInterp
         }
     }
     env.result = std::make_shared<StrValue>(interpol->file_hash, interpol->get_pos(), built_string.str());
+    return true;
+}
+
+bool Evaluator::eval_unary_op(Parser &parser, Env &env, UnaryOpBase *const unary_op, ASTNode *const unary_node) {
+    const bool mutates = unary_op->operator_token == TOK_INCREMENT || unary_op->operator_token == TOK_DECREMENT;
+    const bool operand_evaluated = eval_expr(parser, env, unary_op->operand.get(), mutates ? Mode::RLVALUE : Mode::RVALUE);
+    const auto operand = env.result;
+    env.result = std::nullopt;
+
+    if (!operand_evaluated || !operand.has_value()) {
+        return false;
+    }
+    switch (unary_op->operator_token) {
+        default:
+            // Unsupported folding operation of literals
+            break;
+        case TOK_NOT: {
+            // Not is only allowed to be placed at the left of the expression
+            if (!unary_op->is_left) {
+                THROW_BASIC_ERR(ERR_EVAL);
+                return false;
+            }
+            if (operand.value()->get_variation() != Value::Variation::BOOL) {
+                THROW_BASIC_ERR(ERR_EVAL);
+                return false;
+            }
+            const bool value = operand.value()->as<BoolValue>()->value;
+            env.result = std::make_shared<BoolValue>(unary_node->file_hash, unary_node->get_pos(), !value);
+            return true;
+        }
+        case TOK_INCREMENT:
+            [[fallthrough]];
+        case TOK_DECREMENT: {
+            if (env.lvalue_stack.empty()) {
+                THROW_BASIC_ERR(ERR_EVAL);
+                return false;
+            }
+            std::shared_ptr<Value> *const slot = env.lvalue_stack.top();
+            env.lvalue_stack.pop();
+            const bool increment = unary_op->operator_token == TOK_INCREMENT;
+            std::shared_ptr<Value> new_value;
+            switch (operand.value()->get_variation()) {
+                default:
+                    THROW_BASIC_ERR(ERR_EVAL);
+                    return false;
+                case Value::Variation::INT: {
+                    const APInt value = operand.value()->as<IntValue>()->value;
+                    const APInt new_int = increment ? (value + APInt("1")) : (value - APInt("1"));
+                    new_value = std::make_shared<IntValue>(unary_node->file_hash, unary_node->get_pos(), new_int);
+                    break;
+                }
+                case Value::Variation::FLOAT: {
+                    const APFloat value = operand.value()->as<FloatValue>()->value;
+                    const APFloat new_float = increment ? (value + APInt("1")) : (value - APInt("1"));
+                    new_value = std::make_shared<FloatValue>(unary_node->file_hash, unary_node->get_pos(), new_float);
+                    break;
+                }
+            }
+            *slot = new_value;
+            // Prefix yields the new value, postfix the old one
+            env.result = unary_op->is_left ? new_value : operand.value();
+            return true;
+        }
+        case TOK_MINUS:
+            switch (operand.value()->get_variation()) {
+                default:
+                    THROW_BASIC_ERR(ERR_EVAL);
+                    return false;
+                case Value::Variation::INT: {
+                    APInt value = operand.value()->as<IntValue>()->value;
+                    value.is_negative = !value.is_negative;
+                    env.result = std::make_shared<IntValue>(unary_node->file_hash, unary_node->get_pos(), value);
+                    break;
+                }
+                case Value::Variation::FLOAT: {
+                    APFloat value = operand.value()->as<FloatValue>()->value;
+                    value.is_negative = !value.is_negative;
+                    env.result = std::make_shared<FloatValue>(unary_node->file_hash, unary_node->get_pos(), value);
+                    break;
+                }
+            }
+            return true;
+        case TOK_BIT_AND:
+            // Cannot take the address of anything at comptime
+            THROW_BASIC_ERR(ERR_EVAL);
+            return false;
+    }
+    env.result = std::nullopt;
     return true;
 }
 
