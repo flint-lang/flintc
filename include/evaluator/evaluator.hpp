@@ -40,14 +40,20 @@ class Evaluator {
     /// @brief Evaluates the given function and returns the compile-time value resulting from it
     ///
     /// @param `parser` The parser instance in which to evaluate the given functions scope. Needed for on-demand parsing
+    /// @param `caller` The environment of the caller which calls the given function
     /// @param `function` The function to evaluate
+    /// @param `call_hash` The hash of the file the call is located in
+    /// @param `call_pos` The position of the call inside the caller's file
     /// @param `args` The arguments with which to call the given function at comptime
     /// @return `std::pair<std::optional<std::shared_ptr<Value>>, bool>` A pair holding:
     ///   - The result of evaluating the function, if there even is a result at all
     ///   - Whether the function was fully evaluated (true) or failed (false)
     [[nodiscard]] static std::pair<std::optional<std::shared_ptr<Value>>, bool> eval_function( //
         Parser &parser,                                                                        //
+        Env &caller,                                                                           //
         FunctionNode *const function,                                                          //
+        const Hash &call_hash,                                                                 //
+        const PosTriple &call_pos,                                                             //
         const std::vector<std::shared_ptr<Value>> &args                                        //
     );
 
@@ -96,6 +102,14 @@ class Evaluator {
     /// @param `literal` The literal expression to evaluate
     /// @return `bool` Whether the literal was fully evaluated or failed
     [[nodiscard]] static bool eval_literal(Env &env, LiteralNode *const literal);
+
+    /// @function `throw_comptime_error`
+    /// @brief Throws an comptime error and prints the evaluation stack trace alongside it
+    ///
+    /// @param `env` The environment needed to print the comptime error
+    /// @param `name` The compile error name to print
+    /// @param `message` The compile error message to print
+    static void throw_comptime_error(const Env &env, const std::string &name, const std::string &message);
 
     /// @class `Core`
     /// @brief The class which holds all other Core module sub-classes
@@ -152,17 +166,11 @@ class Evaluator {
             /// @function `eval`
             /// @brief Evaluates a Core.assert function call from the given function and its args
             ///
-            /// @param `parser`
-            /// @param `env`
-            /// @param `function`
-            /// @param `args`
+            /// @param `parser` The instance of the parser the Core.assert function is evaluated in
+            /// @param `env` The environment of the call to the Core.assert function
+            /// @param `args` The arguments passed to the called Core.assert function
             /// @return `Result` The result of the evaluation, nullopt if evaluating the function led to a compile error
-            [[nodiscard]] static Result eval(            //
-                Parser &parser,                          //
-                Env &env,                                //
-                FunctionNode *const function,            //
-                std::vector<std::shared_ptr<Value>> args //
-            );
+            [[nodiscard]] static Result eval(Parser &parser, Env &env, std::vector<std::shared_ptr<Value>> args);
         };
 
         /// @struct `EnvModule`

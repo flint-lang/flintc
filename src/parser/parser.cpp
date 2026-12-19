@@ -1581,6 +1581,7 @@ bool Parser::parse_open_function(Parser &parser, FunctionNode *function) {
     }
     // Create the body and add the body statements to the created scope
     Env env;
+    env.function = function;
     Context ctx = Context{
         .env = env,
         .level = ContextLevel::INTERNAL,
@@ -1709,6 +1710,7 @@ bool Parser::parse_open_test(Parser &parser, TestNode *test) {
     }
     // Create the body and add the body statements to the created scope
     Env env;
+    env.frame_name = test->name;
     Context ctx = Context{
         .env = env,
         .level = ContextLevel::INTERNAL,

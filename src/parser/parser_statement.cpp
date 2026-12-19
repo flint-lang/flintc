@@ -85,11 +85,10 @@ std::optional<std::unique_ptr<StatementNode>> Parser::create_call_statement( //
         if (ret->is_comptime) {
             last_parsed_call = std::nullopt;
             if (!Evaluator::eval_stmt(*this, ctx.env, simple_call_node.get())) {
-                THROW_BASIC_ERR(ERR_EVAL);
                 return std::nullopt;
             }
             std::unique_ptr<StatementNode> discard = std::make_unique<ComptimeDiscardStatement>( //
-                file_hash, ctx.tokens, std::move(simple_call_node), ctx.env.result.value()       //
+                file_hash, ctx.tokens, std::move(simple_call_node), ctx.env.result              //
             );
             ctx.env.result = std::nullopt;
             return discard;

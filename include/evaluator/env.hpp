@@ -22,6 +22,26 @@ struct Env {
         CONTINUE,
     };
 
+    /// @var `parent`
+    /// @brief The parent environment of this evaluation environment
+    Env *parent = nullptr;
+
+    /// @var `function`
+    /// @brief The function which is evaluated by this environment
+    const FunctionNode *function = nullptr;
+
+    /// @var `frame_name`
+    /// @brief The name of this environment's frame if it does not evaluate a function, e.g. the name of a test
+    std::string frame_name{};
+
+    /// @var `call_hash`
+    /// @brief The hash of the file the caller is located in
+    Hash call_hash{};
+
+    /// @var `call_pos`
+    /// @brief The position of the caller inside its file
+    PosTriple call_pos{};
+
     /// @var `lvalue_stack`
     /// @brief A stack of all lvalue references needed for the evaluator
     std::stack<std::shared_ptr<Value> *> lvalue_stack{};

@@ -20,12 +20,16 @@
 
 #include "types.hpp"
 #include <cstddef>
+#include <filesystem>
 #include <memory>
 #include <variant>
 
 std::pair<std::optional<std::shared_ptr<Value>>, bool> Evaluator::eval_function( //
     Parser &parser,                                                              //
+    Env &caller,                                                                 //
     FunctionNode *const function,                                                //
+    const Hash &call_hash,                                                       //
+    const PosTriple &call_pos,                                                   //
     const std::vector<std::shared_ptr<Value>> &args                              //
 ) {
     if (!function->scope.has_value() || function->visibility == FunctionNode::Visibility::EXTERN) {
@@ -35,6 +39,10 @@ std::pair<std::optional<std::shared_ptr<Value>>, bool> Evaluator::eval_function(
         return {std::nullopt, false};
     }
     Env env;
+    env.parent = &caller;
+    env.function = function;
+    env.call_hash = call_hash;
+    env.call_pos = call_pos;
     for (size_t i = 0; i < args.size(); i++) {
         env.declare(function->parameters.at(i).name, args.at(i));
     }
@@ -42,6 +50,84 @@ std::pair<std::optional<std::shared_ptr<Value>>, bool> Evaluator::eval_function(
         return {std::nullopt, false};
     }
     return {env.result, true};
+}
+
+void Evaluator::throw_comptime_error(const Env &env, const std::string &name, const std::string &message) {
+    std::cerr << RED << "Comptime Error" << DEFAULT << ": " << name << std::endl;
+    std::cerr << "  │ » " << message << std::endl;
+
+#define name_header " Name"
+#define location_header " Location of Call"
+    size_t max_name_len = sizeof(name_header);
+    size_t max_location_len = sizeof(location_header);
+    const Env *parent = &env;
+    while (parent != nullptr) {
+        const bool is_last = parent->parent == nullptr;
+        const std::string frame_name = parent->function != nullptr ? parent->function->name : parent->frame_name;
+        if (frame_name.size() > max_name_len) {
+            max_name_len = frame_name.size();
+        }
+        const Hash &hash = is_last ? parent->function->file_hash : parent->call_hash;
+        const uint32_t line = is_last ? parent->function->line : parent->call_pos.line;
+        const uint32_t column = is_last ? parent->function->column : parent->call_pos.column;
+        const std::filesystem::path &rel_path = std::filesystem::relative(hash.path);
+        const std::string &normalized_path = Hash::normalize_file_path_string(rel_path.string());
+        const std::string location_string = normalized_path + ":" + std::to_string(line) + ":" + std::to_string(column);
+        if (location_string.size() > max_location_len) {
+            max_location_len = location_string.size();
+        }
+        parent = parent->parent;
+    }
+    if (max_name_len % 2 != 0) {
+        max_name_len++;
+    }
+    if (max_location_len % 2 != 0) {
+        max_location_len++;
+    }
+
+    std::cerr << "  └─┬─";
+    for (size_t i = 0; i < (max_name_len - sizeof(name_header)) / 2; i++) {
+        std::cerr << "─";
+    }
+    std::cerr << name_header " ";
+    for (size_t i = 0; i < (max_name_len - sizeof(name_header)) / 2; i++) {
+        std::cerr << "─";
+    }
+    std::cerr << "─┬─";
+    for (size_t i = 0; i < (max_location_len - sizeof(location_header)) / 2; i++) {
+        std::cerr << "─";
+    }
+    std::cerr << location_header " ";
+    for (size_t i = 0; i < (max_location_len - sizeof(location_header)) / 2; i++) {
+        std::cerr << "─";
+    }
+    std::cerr << "─┐" << std::endl;
+
+    parent = &env;
+    while (parent != nullptr) {
+        const bool is_last = parent->parent == nullptr;
+        const std::string frame_name = parent->function != nullptr ? parent->function->name : parent->frame_name;
+        const Hash &hash = is_last ? parent->function->file_hash : parent->call_hash;
+        const uint32_t line = is_last ? parent->function->line : parent->call_pos.line;
+        const uint32_t column = is_last ? parent->function->column : parent->call_pos.column;
+        const std::filesystem::path &rel_path = std::filesystem::relative(hash.path);
+        const std::string &normalized_path = Hash::normalize_file_path_string(rel_path.string());
+        const std::string location_string = normalized_path + ":" + std::to_string(line) + ":" + std::to_string(column);
+        if (is_last) {
+            std::cerr << "    └ ";
+        } else {
+            std::cerr << "    ├ ";
+        }
+        std::cerr << frame_name << std::string(max_name_len - frame_name.size(), ' ') << "   ";
+        std::cerr << location_string << std::string(max_location_len - location_string.size(), ' ');
+        if (is_last) {
+            std::cerr << " ┘";
+        } else {
+            std::cerr << " ┤";
+        }
+        std::cerr << std::endl;
+        parent = parent->parent;
+    }
 }
 
 bool Evaluator::eval_scope(Parser &parser, Env &env, std::shared_ptr<Scope> &scope) {
@@ -120,12 +206,18 @@ bool Evaluator::eval_stmt(Parser &parser, Env &env, StatementNode *const stmt) {
                 args.emplace_back(env.result.value());
             }
             if (node->function->visibility == FunctionNode::Visibility::CORE) {
-                Core::Result result = Core::eval(parser, env, node->function, args);
+                Env core_env;
+                core_env.parent = &env;
+                core_env.function = node->function;
+                core_env.call_hash = node->file_hash;
+                core_env.call_pos = node->get_pos();
+                Core::Result result = Core::eval(parser, core_env, node->function, args);
                 if (!result.has_value()) {
                     return false;
                 }
                 switch (result.value().size()) {
                     case 0:
+                        env.result = std::nullopt;
                         break;
                     case 1:
                         env.result = result.value().front();
@@ -139,13 +231,11 @@ bool Evaluator::eval_stmt(Parser &parser, Env &env, StatementNode *const stmt) {
                 }
                 return true;
             }
-            const auto &[result, evaluated] = eval_function(parser, node->function, args);
+            const auto &[result, evaluated] = eval_function(parser, env, node->function, node->file_hash, node->get_pos(), args);
             if (!evaluated) {
                 return false;
             }
-            if (!result.has_value()) {
-                return false;
-            }
+            // A statement call is allowed to have no result, e.g. when calling a void function
             env.result = result;
             break;
         }
@@ -158,8 +248,8 @@ bool Evaluator::eval_stmt(Parser &parser, Env &env, StatementNode *const stmt) {
             UNREACHABLE();
             break;
         case StatementNode::Variation::COMPTIME_DISCARD:
-            // Should never happen
-            UNREACHABLE();
+            // The wrapped statement was already fully evaluated at comptime, never evaluate it again
+            break;
         case StatementNode::Variation::CONTINUE:
             // TODO
             UNREACHABLE();
@@ -374,12 +464,18 @@ bool Evaluator::eval_expr(Parser &parser, Env &env, ExpressionNode *const expr, 
                 args.emplace_back(env.result.value());
             }
             if (node->function->visibility == FunctionNode::Visibility::CORE) {
-                Core::Result result = Core::eval(parser, env, node->function, args);
+                Env core_env;
+                core_env.parent = &env;
+                core_env.function = node->function;
+                core_env.call_hash = node->file_hash;
+                core_env.call_pos = node->get_pos();
+                Core::Result result = Core::eval(parser, core_env, node->function, args);
                 if (!result.has_value()) {
                     return false;
                 }
                 switch (result.value().size()) {
                     case 0:
+                        env.result = std::nullopt;
                         break;
                     case 1:
                         env.result = result.value().front();
@@ -392,7 +488,7 @@ bool Evaluator::eval_expr(Parser &parser, Env &env, ExpressionNode *const expr, 
                 }
                 return true;
             }
-            const auto &[result, evaluated] = eval_function(parser, node->function, args);
+            const auto &[result, evaluated] = eval_function(parser, env, node->function, node->file_hash, node->get_pos(), args);
             if (!evaluated) {
                 return false;
             }
@@ -1135,7 +1231,7 @@ Evaluator::Core::Result Evaluator::Core::eval( //
         if (mod.first == "array") {
             return Array::eval(parser, env, function, args);
         } else if (mod.first == "assert") {
-            return Assert::eval(parser, env, function, args);
+            return Assert::eval(parser, env, args);
         } else if (mod.first == "env") {
             return EnvModule::eval(parser, env, function, args);
         } else if (mod.first == "filesystem") {

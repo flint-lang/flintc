@@ -1,0 +1,8 @@
+use Core.assert
+
+def wrapper():
+	@assert(10 + 20 < 25);
+
+def main():
+	@assert(10 + 20 > 25);
+	@wrapper();

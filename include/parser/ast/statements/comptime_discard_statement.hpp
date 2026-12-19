@@ -2,6 +2,7 @@
 
 #include "evaluator/value/value.hpp"
 #include "statement_node.hpp"
+#include <optional>
 #include <utility>
 
 /// class `ComptimeDiscardStatement`
@@ -9,11 +10,11 @@
 /// to keep them so that we can visually see the evaluated + discarded statements in the AST
 class ComptimeDiscardStatement : public StatementNode {
   public:
-    ComptimeDiscardStatement(                      //
-        const Hash &hash,                          //
-        const token_slice &tokens,                 //
-        std::unique_ptr<StatementNode> &&original, //
-        std::shared_ptr<Value> result              //
+    ComptimeDiscardStatement(                               //
+        const Hash &hash,                                   //
+        const token_slice &tokens,                          //
+        std::unique_ptr<StatementNode> &&original,          //
+        const std::optional<std::shared_ptr<Value>> &result //
         ) :
         StatementNode(hash, tokens),
         original(std::move(original)),
@@ -39,6 +40,6 @@ class ComptimeDiscardStatement : public StatementNode {
     std::unique_ptr<StatementNode> original;
 
     /// @var `result`
-    /// @brief The result of evaluating the original statement
-    std::shared_ptr<Value> result;
+    /// @brief The result of evaluating the original statement, if it had one
+    std::optional<std::shared_ptr<Value>> result;
 };
