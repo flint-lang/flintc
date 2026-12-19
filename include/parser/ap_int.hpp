@@ -251,9 +251,9 @@ class APInt {
 
         if (!a_is_larger) {
             // Result will be negative
+            result = other - *this;
             result.is_negative = true;
-            // Swap operands
-            return other - *this;
+            return result;
         }
 
         // Perform subtraction from right to left
