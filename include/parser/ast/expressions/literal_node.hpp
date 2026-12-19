@@ -165,7 +165,7 @@ class LiteralNode : public ExpressionNode {
             const auto &lit = std::get<LitStr>(value);
             value_clone = lit;
         }
-        return std::make_unique<LiteralNode>(file_hash, PosTriple{line, column, length}, value_clone, type, is_folded);
+        return std::make_unique<LiteralNode>(file_hash, get_pos(), value_clone, type, is_folded);
     }
 
     /// @var `value`

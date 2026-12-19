@@ -32,9 +32,7 @@ class GroupedArrayAccessNode : public ExpressionNode {
             cloned_indexing_exprs.emplace_back(expr->clone(scope_id));
         }
         std::unique_ptr<ExpressionNode> base_expr_clone = base_expr->clone(scope_id);
-        return std::make_unique<GroupedArrayAccessNode>(                                             //
-            file_hash, PosTriple{line, column, length}, base_expr_clone, type, cloned_indexing_exprs //
-        );
+        return std::make_unique<GroupedArrayAccessNode>(file_hash, get_pos(), base_expr_clone, type, cloned_indexing_exprs);
     }
 
     /// @var `base_expr`

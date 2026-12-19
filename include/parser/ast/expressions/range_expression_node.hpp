@@ -37,7 +37,7 @@ class RangeExpressionNode : public ExpressionNode {
     std::unique_ptr<ExpressionNode> clone(const unsigned int scope_id) const override {
         std::unique_ptr<ExpressionNode> lower_bound_clone = lower_bound->clone(scope_id);
         std::unique_ptr<ExpressionNode> upper_bound_clone = upper_bound->clone(scope_id);
-        return std::make_unique<RangeExpressionNode>(file_hash, PosTriple{line, column, length}, lower_bound_clone, upper_bound_clone);
+        return std::make_unique<RangeExpressionNode>(file_hash, get_pos(), lower_bound_clone, upper_bound_clone);
     }
 
     /// @var `lower_bound`

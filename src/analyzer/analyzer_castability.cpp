@@ -824,9 +824,7 @@ bool Analyzer::Castability::check_castability( //
     const std::string expr_type_str = expr->type->to_string();
     const std::string target_type_str = target_type->to_string();
     if (expr_type_str == "type.flint.str.lit" && target_type_str == "str") {
-        expr = std::make_unique<TypeCastNode>(                                                     //
-            parser.file_hash, PosTriple{expr->line, expr->column, expr->length}, target_type, expr //
-        );
+        expr = std::make_unique<TypeCastNode>(parser.file_hash, expr->get_pos(), target_type, expr);
         return true;
     }
 
@@ -885,8 +883,9 @@ bool Analyzer::Castability::check_castability( //
                         case CastDirection::Kind::CAST_RHS_TO_LHS: {
                             const std::string &elem_type_str = expr_elem_type->to_string();
                             if (!resolve_comptime_type_of_expr(parser, elem_expr, target_elem_type)) {
-                                const auto cast_pos = PosTriple{elem_expr->line, elem_expr->column, elem_expr->length};
-                                elem_expr = std::make_unique<TypeCastNode>(parser.file_hash, cast_pos, target_elem_type, elem_expr);
+                                elem_expr = std::make_unique<TypeCastNode>(                             //
+                                    parser.file_hash, elem_expr->get_pos(), target_elem_type, elem_expr //
+                                );
                             }
                             new_element_types.push_back(target_elem_type);
                             any_element_changed = true;
@@ -907,9 +906,7 @@ bool Analyzer::Castability::check_castability( //
             if (expr->type->equals(target_type)) {
                 return true;
             }
-            expr = std::make_unique<TypeCastNode>(                                                     //
-                parser.file_hash, PosTriple{expr->line, expr->column, expr->length}, target_type, expr //
-            );
+            expr = std::make_unique<TypeCastNode>(parser.file_hash, expr->get_pos(), target_type, expr);
             return true;
         }
     }

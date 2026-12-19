@@ -34,9 +34,8 @@ class InstanceCallNodeExpression : public ExpressionNode, public InstanceCallNod
             arguments_clone.emplace_back(arg->clone(scope_id), is_reference);
         }
         std::unique_ptr<ExpressionNode> instance_variable_clone = instance_variable->clone(scope_id);
-        return std::make_unique<InstanceCallNodeExpression>(                       //
-            file_hash, PosTriple{line, column, length}, function, arguments_clone, //
-            error_types, ExpressionNode::type, instance_variable_clone             //
+        return std::make_unique<InstanceCallNodeExpression>(                                                            //
+            file_hash, get_pos(), function, arguments_clone, error_types, ExpressionNode::type, instance_variable_clone //
         );
     }
 

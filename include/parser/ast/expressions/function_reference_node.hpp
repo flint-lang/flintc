@@ -37,7 +37,7 @@ class FunctionReferenceNode : public ExpressionNode {
     }
 
     std::unique_ptr<ExpressionNode> clone([[maybe_unused]] const unsigned int scope_id) const override {
-        return std::make_unique<FunctionReferenceNode>(file_hash, PosTriple{line, column, length}, referenced_function);
+        return std::make_unique<FunctionReferenceNode>(file_hash, get_pos(), referenced_function);
     }
 
     /// @var `referenced_function`

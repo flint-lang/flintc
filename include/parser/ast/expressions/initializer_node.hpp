@@ -40,7 +40,7 @@ class InitializerNode : public ExpressionNode {
         for (auto &[name, value] : fields) {
             fields_clone.emplace_back(Field{name, value->clone(scope_id)});
         }
-        return std::make_unique<InitializerNode>(file_hash, PosTriple{line, column, length}, type, fields_clone);
+        return std::make_unique<InitializerNode>(file_hash, get_pos(), type, fields_clone);
     }
 
     /// @var `fields`

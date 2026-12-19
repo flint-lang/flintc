@@ -24,7 +24,7 @@ class SwitchMatchNode : public ExpressionNode {
     }
 
     std::unique_ptr<ExpressionNode> clone([[maybe_unused]] const unsigned int scope_id) const override {
-        return std::make_unique<SwitchMatchNode>(file_hash, PosTriple{line, column, length}, type, name, id);
+        return std::make_unique<SwitchMatchNode>(file_hash, get_pos(), type, name, id);
     }
 
     /// @var `name`

@@ -29,7 +29,7 @@ class ComptimeNode : public ExpressionNode {
     }
 
     std::unique_ptr<ExpressionNode> clone([[maybe_unused]] const unsigned int scope_id) const override {
-        return std::make_unique<ComptimeNode>(file_hash, PosTriple{line, column, length}, value, type);
+        return std::make_unique<ComptimeNode>(file_hash, get_pos(), value, type);
     }
 
     // empty constructor

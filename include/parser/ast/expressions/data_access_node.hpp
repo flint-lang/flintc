@@ -29,7 +29,7 @@ class DataAccessNode : public ExpressionNode {
 
     std::unique_ptr<ExpressionNode> clone(const unsigned int scope_id) const override {
         std::unique_ptr<ExpressionNode> base_expr_clone = base_expr->clone(scope_id);
-        return std::make_unique<DataAccessNode>(file_hash, PosTriple{line, column, length}, base_expr_clone, field_name, field_id, type);
+        return std::make_unique<DataAccessNode>(file_hash, get_pos(), base_expr_clone, field_name, field_id, type);
     }
 
     /// @var `base_expr`

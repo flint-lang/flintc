@@ -38,9 +38,7 @@ class InlineArrayInitializerNode : public ExpressionNode {
         for (auto &expr : initializer_values) {
             cloned_initializer_values.emplace_back(expr->clone(scope_id));
         }
-        return std::make_unique<InlineArrayInitializerNode>(                                                 //
-            file_hash, PosTriple{line, column, length}, type, cloned_length_exprs, cloned_initializer_values //
-        );
+        return std::make_unique<InlineArrayInitializerNode>(file_hash, get_pos(), type, cloned_length_exprs, cloned_initializer_values);
     }
 
     /// @var `element_type`

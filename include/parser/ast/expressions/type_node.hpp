@@ -20,6 +20,6 @@ class TypeNode : public ExpressionNode {
     }
 
     std::unique_ptr<ExpressionNode> clone([[maybe_unused]] const unsigned int scope_id) const override {
-        return std::make_unique<TypeNode>(file_hash, PosTriple{line, column, length}, type);
+        return std::make_unique<TypeNode>(file_hash, get_pos(), type);
     }
 };

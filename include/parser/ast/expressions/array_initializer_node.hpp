@@ -39,7 +39,7 @@ class ArrayInitializerNode : public ExpressionNode {
             cloned_length_exprs.emplace_back(expr->clone(scope_id));
         }
         std::unique_ptr<ExpressionNode> init_value = initializer_value->clone(scope_id);
-        return std::make_unique<ArrayInitializerNode>(file_hash, PosTriple{line, column, length}, type, cloned_length_exprs, init_value);
+        return std::make_unique<ArrayInitializerNode>(file_hash, get_pos(), type, cloned_length_exprs, init_value);
     }
 
     /// @var `element_type`

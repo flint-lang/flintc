@@ -50,9 +50,21 @@ class ASTNode {
     /// @param `l` The line to check whether this ASTNode contains it
     /// @param `c` The column to chek whether this ASTNode contains it
     /// @return `bool` Whether this ASTNode contains the given position
-    bool contains_pos(unsigned int l, unsigned int c) const {
+    [[nodiscard]] bool contains_pos(unsigned int l, unsigned int c) const {
         return line == l                            //
             ? (c >= column && c <= column + length) //
             : (line < l && l <= end_line);
+    }
+
+    /// @function `get_pos`
+    /// @brief Constructs the pos triple of this AST node
+    ///
+    /// @return `PosTriple` The pos triple of this AST node
+    [[nodiscard]] PosTriple get_pos() const {
+        return PosTriple{
+            .line = line,
+            .column = column,
+            .length = length,
+        };
     }
 };

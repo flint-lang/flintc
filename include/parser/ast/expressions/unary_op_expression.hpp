@@ -28,7 +28,7 @@ class UnaryOpExpression : public ExpressionNode, public UnaryOpBase {
 
     std::unique_ptr<ExpressionNode> clone(const unsigned int scope_id) const override {
         std::unique_ptr<ExpressionNode> operand_clone = operand->clone(scope_id);
-        return std::make_unique<UnaryOpExpression>(file_hash, PosTriple{line, column, length}, operator_token, operand_clone, is_left);
+        return std::make_unique<UnaryOpExpression>(file_hash, get_pos(), operator_token, operand_clone, is_left);
     }
 
     // deconstructor

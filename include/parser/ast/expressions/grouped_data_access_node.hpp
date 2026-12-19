@@ -40,9 +40,7 @@ class GroupedDataAccessNode : public ExpressionNode {
     std::unique_ptr<ExpressionNode> clone(const unsigned int scope_id) const override {
         std::unique_ptr<ExpressionNode> base_expr_clone = base_expr->clone(scope_id);
         const std::vector<std::shared_ptr<Type>> &field_types = this->type->as<GroupType>()->types;
-        return std::make_unique<GroupedDataAccessNode>(                                                      //
-            file_hash, PosTriple{line, column, length}, base_expr_clone, field_names, field_ids, field_types //
-        );
+        return std::make_unique<GroupedDataAccessNode>(file_hash, get_pos(), base_expr_clone, field_names, field_ids, field_types);
     }
 
     /// @var `base_expr`

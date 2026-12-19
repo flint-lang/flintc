@@ -778,9 +778,7 @@ std::optional<Parser::CreateCallBaseRet> Parser::create_call_base( //
         // Typecast all string literals in the args to string variables
         auto &arg = arguments[i].first;
         if (arg->type->to_string() == "type.flint.str.lit") {
-            arg = std::make_unique<TypeCastNode>(                                                               //
-                file_hash, PosTriple{arg->line, arg->column, arg->length}, Type::get_primitive_type("str"), arg //
-            );
+            arg = std::make_unique<TypeCastNode>(file_hash, arg->get_pos(), Type::get_primitive_type("str"), arg);
         }
         if (arg->type->get_variation() == Type::Variation::ALIAS) {
             argument_types.emplace_back(arg->type->as<AliasType>()->type);
@@ -2042,5 +2040,5 @@ std::optional<size_t> Parser::get_size_from_expr(const std::unique_ptr<Expressio
         return std::nullopt;
     }
     const APInt &size = std::get<LitInt>(lit->value).value;
-    return size.to_iN<size_t>(file_hash, PosTriple{.line = expr->line, .column = expr->column, .length = expr->length});
+    return size.to_iN<size_t>(file_hash, expr->get_pos());
 }

@@ -31,9 +31,8 @@ class CallableCallNodeExpression : public ExpressionNode, public CallableCallNod
         for (auto &[arg, is_reference] : arguments) {
             arguments_clone.emplace_back(arg->clone(scope_id), is_reference);
         }
-        return std::make_unique<CallableCallNodeExpression>(                      //
-            file_hash, PosTriple{line, column, length},                           //
-            arguments_clone, error_types, ExpressionNode::type, callable_variable //
+        return std::make_unique<CallableCallNodeExpression>(                                            //
+            file_hash, get_pos(), arguments_clone, error_types, ExpressionNode::type, callable_variable //
         );
     }
 

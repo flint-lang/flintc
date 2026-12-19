@@ -42,9 +42,7 @@ class ArrayAccessNode : public ExpressionNode {
             cloned_indexing_exprs.emplace_back(expr->clone(scope_id));
         }
         std::unique_ptr<ExpressionNode> base_expr_clone = base_expr->clone(scope_id);
-        return std::make_unique<ArrayAccessNode>(                                                          //
-            file_hash, PosTriple{line, column, length}, base_expr_clone, this->type, cloned_indexing_exprs //
-        );
+        return std::make_unique<ArrayAccessNode>(file_hash, get_pos(), base_expr_clone, this->type, cloned_indexing_exprs);
     }
 
     /// @var `base_expr`

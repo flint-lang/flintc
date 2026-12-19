@@ -25,7 +25,7 @@ class VariableNode : public ExpressionNode {
     }
 
     std::unique_ptr<ExpressionNode> clone([[maybe_unused]] const unsigned int scope_id) const override {
-        return std::make_unique<VariableNode>(file_hash, PosTriple{line, column, length}, name, type, is_const);
+        return std::make_unique<VariableNode>(file_hash, get_pos(), name, type, is_const);
     }
 
     /// @var `name`

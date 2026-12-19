@@ -32,9 +32,7 @@ class VariantExtractionNode : public ExpressionNode {
 
     std::unique_ptr<ExpressionNode> clone(const unsigned int scope_id) const override {
         std::unique_ptr<ExpressionNode> base_expr_clone = base_expr->clone(scope_id);
-        return std::make_unique<VariantExtractionNode>(                                               //
-            file_hash, PosTriple{line, column, length}, base_expr_clone, extracted_type, extracted_id //
-        );
+        return std::make_unique<VariantExtractionNode>(file_hash, get_pos(), base_expr_clone, extracted_type, extracted_id);
     }
 
     /// @var `base_expr`

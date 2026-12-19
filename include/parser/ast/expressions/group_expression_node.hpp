@@ -42,7 +42,7 @@ class GroupExpressionNode : public ExpressionNode {
         for (auto &expr : expressions) {
             expressions_clone.emplace_back(expr->clone(scope_id));
         }
-        return std::make_unique<GroupExpressionNode>(file_hash, PosTriple{line, column, length}, expressions_clone);
+        return std::make_unique<GroupExpressionNode>(file_hash, get_pos(), expressions_clone);
     }
 
     /// @var `expressions`

@@ -67,12 +67,9 @@ bool Evaluator::eval_stmt(Parser &parser, Env &env, StatementNode *const stmt) {
                     return false;
                 }
                 ASSERT(env.result.value()->get_variation() == Value::Variation::INT);
-                const PosTriple expr_pos = PosTriple{
-                    .line = index_expr->line,
-                    .column = index_expr->column,
-                    .length = index_expr->length,
-                };
-                indices.emplace_back(env.result.value()->as<IntValue>()->value.to_uN<size_t>(index_expr->file_hash, expr_pos).value());
+                indices.emplace_back(                                                                                             //
+                    env.result.value()->as<IntValue>()->value.to_uN<size_t>(index_expr->file_hash, index_expr->get_pos()).value() //
+                );
             }
             if (!eval_expr(parser, env, node->expression.get(), Evaluator::Mode::RVALUE)) {
                 return false;
@@ -134,7 +131,9 @@ bool Evaluator::eval_stmt(Parser &parser, Env &env, StatementNode *const stmt) {
                         env.result = result.value().front();
                         break;
                     default: {
-                        env.result = std::make_shared<GroupValue>(parser.file_node_ptr->file_namespace.get(), result.value());
+                        env.result = std::make_shared<GroupValue>(                                      //
+                            stmt->get_pos(), parser.file_node_ptr->file_namespace.get(), result.value() //
+                        );
                         break;
                     }
                 }
@@ -297,12 +296,9 @@ bool Evaluator::eval_expr(Parser &parser, Env &env, ExpressionNode *const expr, 
                     return false;
                 }
                 ASSERT(env.result.value()->get_variation() == Value::Variation::INT);
-                const PosTriple expr_pos = PosTriple{
-                    .line = index_expr->line,
-                    .column = index_expr->column,
-                    .length = index_expr->length,
-                };
-                indices.emplace_back(env.result.value()->as<IntValue>()->value.to_uN<size_t>(index_expr->file_hash, expr_pos).value());
+                indices.emplace_back(                                                                                             //
+                    env.result.value()->as<IntValue>()->value.to_uN<size_t>(index_expr->file_hash, index_expr->get_pos()).value() //
+                );
             }
             env.result = std::nullopt;
             if (!eval_expr(parser, env, node->base_expr.get(), Evaluator::Mode::RVALUE)) {
@@ -342,12 +338,9 @@ bool Evaluator::eval_expr(Parser &parser, Env &env, ExpressionNode *const expr, 
                     return false;
                 }
                 ASSERT(env.result.value()->get_variation() == Value::Variation::INT);
-                const PosTriple expr_pos = PosTriple{
-                    .line = length_expr->line,
-                    .column = length_expr->column,
-                    .length = length_expr->length,
-                };
-                sizes.emplace_back(env.result.value()->as<IntValue>()->value.to_uN<size_t>(length_expr->file_hash, expr_pos).value());
+                sizes.emplace_back(                                                                                                 //
+                    env.result.value()->as<IntValue>()->value.to_uN<size_t>(length_expr->file_hash, length_expr->get_pos()).value() //
+                );
             }
             if (!eval_expr(parser, env, node->initializer_value.get(), Mode::RVALUE)) {
                 return false;
@@ -553,9 +546,7 @@ bool Evaluator::eval_binop(Parser &parser, Env &env, BinaryOpNode *const binop) 
                             const APInt lhs_int = APInt(std::to_string(static_cast<uint32_t>(lhs_char->value)));
                             const APInt rhs_int = APInt(std::to_string(static_cast<uint32_t>(rhs.value()->as<CharValue>()->value)));
                             const APInt result_int = lhs_int + rhs_int;
-                            const auto result = result_int.to_uN<uint8_t>(                             //
-                                binop->file_hash, PosTriple{binop->line, binop->column, binop->length} //
-                            );
+                            const auto result = result_int.to_uN<uint8_t>(binop->file_hash, binop->get_pos());
                             if (!result.has_value()) {
                                 return false;
                             }
@@ -565,9 +556,7 @@ bool Evaluator::eval_binop(Parser &parser, Env &env, BinaryOpNode *const binop) 
                         case Value::Variation::INT: {
                             APInt lhs_int = APInt(std::to_string(static_cast<uint32_t>(lhs_char->value)));
                             lhs_int += rhs.value()->as<IntValue>()->value;
-                            const auto result = lhs_int.to_uN<uint8_t>(                                //
-                                binop->file_hash, PosTriple{binop->line, binop->column, binop->length} //
-                            );
+                            const auto result = lhs_int.to_uN<uint8_t>(binop->file_hash, binop->get_pos());
                             if (!result.has_value()) {
                                 return false;
                             }
@@ -643,9 +632,7 @@ bool Evaluator::eval_binop(Parser &parser, Env &env, BinaryOpNode *const binop) 
                             const APInt lhs_int = APInt(std::to_string(static_cast<uint32_t>(lhs_char->value)));
                             const APInt rhs_int = APInt(std::to_string(static_cast<uint32_t>(rhs.value()->as<CharValue>()->value)));
                             const APInt result_int = lhs_int - rhs_int;
-                            const auto result = result_int.to_uN<uint8_t>(                             //
-                                binop->file_hash, PosTriple{binop->line, binop->column, binop->length} //
-                            );
+                            const auto result = result_int.to_uN<uint8_t>(binop->file_hash, binop->get_pos());
                             if (!result.has_value()) {
                                 env.result = std::nullopt;
                                 return false;
@@ -656,9 +643,7 @@ bool Evaluator::eval_binop(Parser &parser, Env &env, BinaryOpNode *const binop) 
                         case Value::Variation::INT: {
                             APInt lhs_int = APInt(std::to_string(static_cast<uint32_t>(lhs_char->value)));
                             lhs_int -= rhs.value()->as<IntValue>()->value;
-                            const auto result = lhs_int.to_uN<uint8_t>(                                //
-                                binop->file_hash, PosTriple{binop->line, binop->column, binop->length} //
-                            );
+                            const auto result = lhs_int.to_uN<uint8_t>(binop->file_hash, binop->get_pos());
                             if (!result.has_value()) {
                                 env.result = std::nullopt;
                                 return false;
@@ -712,9 +697,7 @@ bool Evaluator::eval_binop(Parser &parser, Env &env, BinaryOpNode *const binop) 
                             const APInt lhs_int = APInt(std::to_string(static_cast<uint32_t>(lhs_char->value)));
                             const APInt rhs_int = APInt(std::to_string(static_cast<uint32_t>(rhs.value()->as<CharValue>()->value)));
                             const APInt result_int = lhs_int * rhs_int;
-                            const auto result = result_int.to_uN<uint8_t>(                             //
-                                binop->file_hash, PosTriple{binop->line, binop->column, binop->length} //
-                            );
+                            const auto result = result_int.to_uN<uint8_t>(binop->file_hash, binop->get_pos());
                             if (!result.has_value()) {
                                 env.result = std::nullopt;
                                 return false;
@@ -726,9 +709,7 @@ bool Evaluator::eval_binop(Parser &parser, Env &env, BinaryOpNode *const binop) 
                             const APInt lhs_int = APInt(std::to_string(static_cast<uint32_t>(lhs_char->value)));
                             const APInt rhs_int = rhs.value()->as<IntValue>()->value;
                             const APInt result_int = lhs_int * rhs_int;
-                            const auto result = result_int.to_uN<uint8_t>(                             //
-                                binop->file_hash, PosTriple{binop->line, binop->column, binop->length} //
-                            );
+                            const auto result = result_int.to_uN<uint8_t>(binop->file_hash, binop->get_pos());
                             if (!result.has_value()) {
                                 env.result = std::nullopt;
                                 return false;
@@ -782,9 +763,7 @@ bool Evaluator::eval_binop(Parser &parser, Env &env, BinaryOpNode *const binop) 
                             const APInt lhs_int = APInt(std::to_string(static_cast<uint32_t>(lhs_char->value)));
                             const APInt rhs_int = APInt(std::to_string(static_cast<uint32_t>(rhs.value()->as<CharValue>()->value)));
                             const APInt result_int = lhs_int / rhs_int;
-                            const auto result = result_int.to_uN<uint8_t>(                             //
-                                binop->file_hash, PosTriple{binop->line, binop->column, binop->length} //
-                            );
+                            const auto result = result_int.to_uN<uint8_t>(binop->file_hash, binop->get_pos());
                             if (!result.has_value()) {
                                 env.result = std::nullopt;
                                 return false;
@@ -796,9 +775,7 @@ bool Evaluator::eval_binop(Parser &parser, Env &env, BinaryOpNode *const binop) 
                             const APInt lhs_int = APInt(std::to_string(static_cast<uint32_t>(lhs_char->value)));
                             const APInt rhs_int = rhs.value()->as<IntValue>()->value;
                             const APInt result_int = lhs_int / rhs_int;
-                            const auto result = result_int.to_uN<uint8_t>(                             //
-                                binop->file_hash, PosTriple{binop->line, binop->column, binop->length} //
-                            );
+                            const auto result = result_int.to_uN<uint8_t>(binop->file_hash, binop->get_pos());
                             if (!result.has_value()) {
                                 env.result = std::nullopt;
                                 return false;
@@ -853,9 +830,7 @@ bool Evaluator::eval_binop(Parser &parser, Env &env, BinaryOpNode *const binop) 
                             const APInt lhs_int = APInt(std::to_string(static_cast<uint32_t>(lhs_char->value)));
                             const APInt rhs_int = APInt(std::to_string(static_cast<uint32_t>(rhs.value()->as<CharValue>()->value)));
                             const APInt result_int = lhs_int ^ rhs_int;
-                            const auto result = result_int.to_uN<uint8_t>(                             //
-                                binop->file_hash, PosTriple{binop->line, binop->column, binop->length} //
-                            );
+                            const auto result = result_int.to_uN<uint8_t>(binop->file_hash, binop->get_pos());
                             if (!result.has_value()) {
                                 env.result = std::nullopt;
                                 return false;
@@ -867,9 +842,7 @@ bool Evaluator::eval_binop(Parser &parser, Env &env, BinaryOpNode *const binop) 
                             const APInt lhs_int = APInt(std::to_string(static_cast<uint32_t>(lhs_char->value)));
                             const APInt rhs_int = rhs.value()->as<IntValue>()->value;
                             const APInt result_int = lhs_int ^ rhs_int;
-                            const auto result = result_int.to_uN<uint8_t>(                             //
-                                binop->file_hash, PosTriple{binop->line, binop->column, binop->length} //
-                            );
+                            const auto result = result_int.to_uN<uint8_t>(binop->file_hash, binop->get_pos());
                             if (!result.has_value()) {
                                 env.result = std::nullopt;
                                 return false;

@@ -33,7 +33,7 @@ class TypeCastNode : public ExpressionNode {
 
     std::unique_ptr<ExpressionNode> clone(const unsigned int scope_id) const override {
         std::unique_ptr<ExpressionNode> expr_clone = expr->clone(scope_id);
-        return std::make_unique<TypeCastNode>(file_hash, PosTriple{line, column, length}, type, expr_clone);
+        return std::make_unique<TypeCastNode>(file_hash, get_pos(), type, expr_clone);
     }
 
     /// @var `expr`

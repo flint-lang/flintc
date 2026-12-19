@@ -625,9 +625,7 @@ bool Analyzer::analyze_binop(Context &ctx, std::unique_ptr<ExpressionNode> &expr
     if (node->left->is_comptime_known() && node->right->is_comptime_known()) {
         Env env;
         if (Evaluator::eval_binop(ctx.parser, env, node) && env.result.has_value()) {
-            expr = std::make_unique<ComptimeNode>(                                                                 //
-                node->file_hash, PosTriple{node->line, node->column, node->length}, env.result.value(), expr->type //
-            );
+            expr = std::make_unique<ComptimeNode>(node->file_hash, node->get_pos(), env.result.value(), expr->type);
             return true;
         }
     }
@@ -660,16 +658,10 @@ bool Analyzer::analyze_binop(Context &ctx, std::unique_ptr<ExpressionNode> &expr
 
     // Finally check if one of the two sides are string literals, if they are they need to become a string variable
     if (node->left->type->to_string() == "type.flint.str.lit") {
-        node->left = std::make_unique<TypeCastNode>(                                              //
-            node->file_hash, PosTriple{node->left->line, node->left->column, node->left->length}, //
-            Type::get_primitive_type("str"), node->left                                           //
-        );
+        node->left = std::make_unique<TypeCastNode>(node->file_hash, node->left->get_pos(), Type::get_primitive_type("str"), node->left);
     }
     if (node->right->type->to_string() == "type.flint.str.lit") {
-        node->right = std::make_unique<TypeCastNode>(                                                //
-            node->file_hash, PosTriple{node->right->line, node->right->column, node->right->length}, //
-            Type::get_primitive_type("str"), node->right                                             //
-        );
+        node->right = std::make_unique<TypeCastNode>(node->file_hash, node->right->get_pos(), Type::get_primitive_type("str"), node->right);
     }
 
     // Set the type of the binary operator node
@@ -1228,15 +1220,10 @@ bool Analyzer::analyze_expression(                            //
 
     // Check if the types are implicitely type castable, if they are, wrap the expression in a TypeCastNode
     if (expected_type.has_value() && !expected_type.value()->equals(expr->type)) {
-        const PosTriple expr_pos = PosTriple{
-            .line = expr->line,
-            .column = expr->column,
-            .length = expr->length,
-        };
         switch (expected_type.value()->get_variation()) {
             default: {
                 if (!Castability::check_castability(local_ctx.parser, expected_type.value(), expr, true)) {
-                    THROW_ERR(ErrExprTypeMismatch, ERR_PARSING, ctx.parser.file_hash, expr_pos, expected_type.value(), expr->type);
+                    THROW_ERR(ErrExprTypeMismatch, ERR_PARSING, ctx.parser.file_hash, expr->get_pos(), expected_type.value(), expr->type);
                     return false;
                 }
                 break;
@@ -1244,7 +1231,7 @@ bool Analyzer::analyze_expression(                            //
             case Type::Variation::ERROR_SET: {
                 const auto *target_error_type = expected_type.value()->as<ErrorSetType>();
                 if (expr->type->get_variation() != Type::Variation::ERROR_SET) {
-                    THROW_ERR(ErrExprTypeMismatch, ERR_PARSING, ctx.parser.file_hash, expr_pos, expected_type.value(), expr->type);
+                    THROW_ERR(ErrExprTypeMismatch, ERR_PARSING, ctx.parser.file_hash, expr->get_pos(), expected_type.value(), expr->type);
                     return false;
                 }
                 const auto *expr_error_type = expr->type->as<ErrorSetType>();
@@ -1260,12 +1247,10 @@ bool Analyzer::analyze_expression(                            //
                     parent_node = parent_node.value()->get_parent_node();
                 }
                 if (!is_castable) {
-                    THROW_ERR(ErrExprTypeMismatch, ERR_PARSING, ctx.parser.file_hash, expr_pos, expected_type.value(), expr->type);
+                    THROW_ERR(ErrExprTypeMismatch, ERR_PARSING, ctx.parser.file_hash, expr->get_pos(), expected_type.value(), expr->type);
                     return false;
                 }
-                expr = std::make_unique<TypeCastNode>(                          //
-                    ctx.parser.file_hash, expr_pos, expected_type.value(), expr //
-                );
+                expr = std::make_unique<TypeCastNode>(ctx.parser.file_hash, expr->get_pos(), expected_type.value(), expr);
                 break;
             }
         }

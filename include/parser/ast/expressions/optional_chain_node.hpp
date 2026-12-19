@@ -81,8 +81,8 @@ class OptionalChainNode : public ExpressionNode {
         if (is_toplevel_chain_node) {
             result_type = this->type->as<OptionalType>()->base_type;
         }
-        return std::make_unique<OptionalChainNode>(                                                                           //
-            file_hash, PosTriple{line, column, length}, base_expr_clone, is_toplevel_chain_node, operation_clone, result_type //
+        return std::make_unique<OptionalChainNode>(                                                     //
+            file_hash, get_pos(), base_expr_clone, is_toplevel_chain_node, operation_clone, result_type //
         );
     }
 

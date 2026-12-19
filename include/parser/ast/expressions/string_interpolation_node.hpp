@@ -43,7 +43,7 @@ class StringInterpolationNode : public ExpressionNode {
                 string_content_clone.emplace_back(std::move(cloned_value));
             }
         }
-        return std::make_unique<StringInterpolationNode>(file_hash, PosTriple{line, column, length}, string_content_clone);
+        return std::make_unique<StringInterpolationNode>(file_hash, get_pos(), string_content_clone);
     }
 
     /// @var `string_content`
