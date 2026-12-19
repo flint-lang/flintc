@@ -1,0 +1,30 @@
+use Core.print
+
+def main():
+	@print("This prints at comptime!\n");
+	@print('A');
+	@print('\n');
+	@print(u8(44));
+	@print('\n');
+	@print(i8(-10));
+	@print('\n');
+	@print(u16(20));
+	@print('\n');
+	@print(i16(-20));
+	@print('\n');
+	@print(u32(30));
+	@print('\n');
+	@print(i32(-30));
+	@print('\n');
+	@print(u64(40));
+	@print('\n');
+	@print(i64(-40));
+	@print('\n');
+	@print(f32(3.14));
+	@print('\n');
+	@print(f64(6.28));
+	@print('\n');
+	@print(true);
+	@print('\n');
+	@print(false);
+	@print('\n');

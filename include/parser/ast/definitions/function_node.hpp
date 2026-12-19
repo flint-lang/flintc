@@ -115,8 +115,7 @@ class FunctionNode : public DefinitionNode {
             case Visibility::EXPORT:
                 return EvalDomain::BOTH;
             case Visibility::CORE:
-                // TODO: Add support to call Core module functions at comtpime too
-                return EvalDomain::RUNTIME;
+                return EvalDomain::BOTH;
             case Visibility::COMPTIME:
                 return EvalDomain::COMPTIME;
         }

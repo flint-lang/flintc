@@ -1230,6 +1230,13 @@ namespace Debug {
             print_body(indent_lvl + 1, bits, catch_node.scope->body);
         }
 
+        void print_comptime_discard(unsigned int indent_lvl, TreeBits &bits, const ComptimeDiscardStatement &discard) {
+            Local::print_header(indent_lvl, bits, "Comptime Discard ");
+            std::cout << std::endl;
+            TreeBits stmt_bits = bits.child(indent_lvl + 1, true);
+            print_statement(indent_lvl + 1, stmt_bits, discard.original);
+        }
+
         void print_group_assignment(unsigned int indent_lvl, TreeBits &bits, const GroupAssignmentNode &assign) {
             Local::print_header(indent_lvl, bits, "Group Assign ");
             std::cout << "\n";
@@ -1451,6 +1458,11 @@ namespace Debug {
                 case StatementNode::Variation::CATCH: {
                     const auto *node = statement->as<CatchNode>();
                     print_catch(indent_lvl, bits, *node);
+                    break;
+                }
+                case StatementNode::Variation::COMPTIME_DISCARD: {
+                    const auto *node = statement->as<ComptimeDiscardStatement>();
+                    print_comptime_discard(indent_lvl, bits, *node);
                     break;
                 }
                 case StatementNode::Variation::CONTINUE:

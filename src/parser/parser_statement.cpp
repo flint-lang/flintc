@@ -15,6 +15,7 @@
 #include "parser/ast/statements/break_node.hpp"
 #include "parser/ast/statements/call_node_statement.hpp"
 #include "parser/ast/statements/callable_call_node_statement.hpp"
+#include "parser/ast/statements/comptime_discard_statement.hpp"
 #include "parser/ast/statements/continue_node.hpp"
 #include "parser/ast/statements/instance_call_node_statement.hpp"
 #include "parser/type/enum_type.hpp"
@@ -81,7 +82,20 @@ std::optional<std::unique_ptr<StatementNode>> Parser::create_call_statement( //
             file_hash, ctx.tokens, ret->function, ret->args, ret->function->error_types, ret->type //
         );
         simple_call_node->scope_id = ctx.scope->scope_id;
-        last_parsed_call = simple_call_node.get();
+        if (ret->is_comptime) {
+            last_parsed_call = std::nullopt;
+            if (!Evaluator::eval_stmt(*this, ctx.env, simple_call_node.get())) {
+                THROW_BASIC_ERR(ERR_EVAL);
+                return std::nullopt;
+            }
+            std::unique_ptr<StatementNode> discard = std::make_unique<ComptimeDiscardStatement>( //
+                file_hash, ctx.tokens, std::move(simple_call_node), ctx.env.result.value()       //
+            );
+            ctx.env.result = std::nullopt;
+            return discard;
+        } else {
+            last_parsed_call = simple_call_node.get();
+        }
         return std::move(simple_call_node);
     }
 }
@@ -3176,6 +3190,8 @@ bool Parser::parse_scope(Context &ctx) {
                 }
                 break;
             }
+            case StatementNode::Variation::COMPTIME_DISCARD:
+                break;
             case StatementNode::Variation::CONTINUE:
                 break;
             case StatementNode::Variation::DATA_FIELD_ASSIGNMENT:

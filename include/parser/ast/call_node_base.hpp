@@ -10,11 +10,15 @@
 /// @brief The base class for calls, both statements and expressions
 class CallNodeBase {
   public:
-    CallNodeBase(                                                                 //
-        FunctionNode *function,                                                   //
-        std::vector<std::pair<std::unique_ptr<ExpressionNode>, bool>> &arguments, //
-        const std::vector<std::shared_ptr<Type>> &error_types,                    //
-        const std::shared_ptr<Type> &type                                         //
+    /// @alias `Argument`
+    /// @brief An argument is the expression and whether it is a reference
+    using Argument = std::pair<std::unique_ptr<ExpressionNode>, bool>;
+
+    CallNodeBase(                                              //
+        FunctionNode *function,                                //
+        std::vector<Argument> &arguments,                      //
+        const std::vector<std::shared_ptr<Type>> &error_types, //
+        const std::shared_ptr<Type> &type                      //
         ) :
         function(function),
         arguments(std::move(arguments)),
@@ -35,8 +39,8 @@ class CallNodeBase {
     FunctionNode *function;
 
     /// @var `arguments`
-    /// @brief The list of arguments of the function call and whether each argument is a reference or not
-    std::vector<std::pair<std::unique_ptr<ExpressionNode>, bool>> arguments;
+    /// @brief The list of arguments of the function call
+    std::vector<Argument> arguments;
 
     /// @var `error_types`
     /// @brief The possible error types this function could throw. If this list is empty the function cannot throw at all. All user-defined

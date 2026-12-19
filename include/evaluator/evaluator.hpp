@@ -96,4 +96,258 @@ class Evaluator {
     /// @param `literal` The literal expression to evaluate
     /// @return `bool` Whether the literal was fully evaluated or failed
     [[nodiscard]] static bool eval_literal(Env &env, LiteralNode *const literal);
+
+    /// @class `Core`
+    /// @brief The class which holds all other Core module sub-classes
+    /// @note This class cannot be initialized and all functions within this class are static
+    class Core {
+      public:
+        // The constructor is deleted to make this class non-initializable
+        Core() = delete;
+
+        /// @alias `Result`
+        using Result = std::optional<std::vector<std::shared_ptr<Value>>>;
+
+        /// @function `eval`
+        /// @brief Evaluates a Core function call from the given function and its args, dispatches to the actual Core function in their
+        /// respective subclasses
+        ///
+        /// @param `parser`
+        /// @param `env`
+        /// @param `function`
+        /// @param `args`
+        /// @return `Result` The result of the evaluation, nullopt if evaluating the function led to a compile error
+        [[nodiscard]] static Result eval(Parser &parser, Env &env, FunctionNode *const function, std::vector<std::shared_ptr<Value>> args);
+
+        /// @struct `Array`
+        /// @brief The class contains the evaluation functions for all functions of the `Core.array` module
+        /// @note This class cannot be initialized and all functions within this class are static
+        struct Array {
+            // The constructor is deleted to make this class non-initializable
+            Array() = delete;
+
+            /// @function `eval`
+            /// @brief Evaluates a Core.array function call from the given function and its args
+            ///
+            /// @param `parser`
+            /// @param `env`
+            /// @param `function`
+            /// @param `args`
+            /// @return `Result` The result of the evaluation, nullopt if evaluating the function led to a compile error
+            [[nodiscard]] static Result eval(            //
+                Parser &parser,                          //
+                Env &env,                                //
+                FunctionNode *const function,            //
+                std::vector<std::shared_ptr<Value>> args //
+            );
+        };
+
+        /// @struct `Assert`
+        /// @brief The class contains the evaluation functions for all functions of the `Core.assert` module
+        /// @note This class cannot be initialized and all functions within this class are static
+        struct Assert {
+            // The constructor is deleted to make this class non-initializable
+            Assert() = delete;
+
+            /// @function `eval`
+            /// @brief Evaluates a Core.assert function call from the given function and its args
+            ///
+            /// @param `parser`
+            /// @param `env`
+            /// @param `function`
+            /// @param `args`
+            /// @return `Result` The result of the evaluation, nullopt if evaluating the function led to a compile error
+            [[nodiscard]] static Result eval(            //
+                Parser &parser,                          //
+                Env &env,                                //
+                FunctionNode *const function,            //
+                std::vector<std::shared_ptr<Value>> args //
+            );
+        };
+
+        /// @struct `EnvModule`
+        /// @brief The class contains the evaluation functions for all functions of the `Core.env` module
+        /// @note This class cannot be initialized and all functions within this class are static
+        /// @note Named `EnvModule` to avoid clashing with the top-level `Env` class of the evaluator...
+        struct EnvModule {
+            // The constructor is deleted to make this class non-initializable
+            EnvModule() = delete;
+
+            /// @function `eval`
+            /// @brief Evaluates a Core.env function call from the given function and its args
+            ///
+            /// @param `parser`
+            /// @param `env`
+            /// @param `function`
+            /// @param `args`
+            /// @return `Result` The result of the evaluation, nullopt if evaluating the function led to a compile error
+            [[nodiscard]] static Result eval(            //
+                Parser &parser,                          //
+                Env &env,                                //
+                FunctionNode *const function,            //
+                std::vector<std::shared_ptr<Value>> args //
+            );
+        };
+
+        /// @struct `Filesystem`
+        /// @brief The class contains the evaluation functions for all functions of the `Core.filesystem` module
+        /// @note This class cannot be initialized and all functions within this class are static
+        struct Filesystem {
+            // The constructor is deleted to make this class non-initializable
+            Filesystem() = delete;
+
+            /// @function `eval`
+            /// @brief Evaluates a Core.filesystem function call from the given function and its args
+            ///
+            /// @param `parser`
+            /// @param `env`
+            /// @param `function`
+            /// @param `args`
+            /// @return `Result` The result of the evaluation, nullopt if evaluating the function led to a compile error
+            [[nodiscard]] static Result eval(            //
+                Parser &parser,                          //
+                Env &env,                                //
+                FunctionNode *const function,            //
+                std::vector<std::shared_ptr<Value>> args //
+            );
+        };
+
+        /// @struct `Math`
+        /// @brief The class contains the evaluation functions for all functions of the `Core.math` module
+        /// @note This class cannot be initialized and all functions within this class are static
+        struct Math {
+            // The constructor is deleted to make this class non-initializable
+            Math() = delete;
+
+            /// @function `eval`
+            /// @brief Evaluates a Core.math function call from the given function and its args
+            ///
+            /// @param `parser`
+            /// @param `env`
+            /// @param `function`
+            /// @param `args`
+            /// @return `Result` The result of the evaluation, nullopt if evaluating the function led to a compile error
+            [[nodiscard]] static Result eval(            //
+                Parser &parser,                          //
+                Env &env,                                //
+                FunctionNode *const function,            //
+                std::vector<std::shared_ptr<Value>> args //
+            );
+        };
+
+        /// @struct `Parse`
+        /// @brief The class contains the evaluation functions for all functions of the `Core.parse` module
+        /// @note This class cannot be initialized and all functions within this class are static
+        struct Parse {
+            // The constructor is deleted to make this class non-initializable
+            Parse() = delete;
+
+            /// @function `eval`
+            /// @brief Evaluates a Core.parse function call from the given function and its args
+            ///
+            /// @param `parser`
+            /// @param `env`
+            /// @param `function`
+            /// @param `args`
+            /// @return `Result` The result of the evaluation, nullopt if evaluating the function led to a compile error
+            [[nodiscard]] static Result eval(            //
+                Parser &parser,                          //
+                Env &env,                                //
+                FunctionNode *const function,            //
+                std::vector<std::shared_ptr<Value>> args //
+            );
+        };
+
+        /// @struct `Print`
+        /// @brief The class contains the evaluation functions for all functions of the `Core.print` module
+        /// @note This class cannot be initialized and all functions within this class are static
+        struct Print {
+            // The constructor is deleted to make this class non-initializable
+            Print() = delete;
+
+            /// @function `eval`
+            /// @brief Evaluates a Core.print function call from the given function and its args
+            ///
+            /// @param `parser`
+            /// @param `env`
+            /// @param `function`
+            /// @param `args`
+            /// @return `Result` The result of the evaluation, nullopt if evaluating the function led to a compile error
+            [[nodiscard]] static Result eval(            //
+                Parser &parser,                          //
+                Env &env,                                //
+                FunctionNode *const function,            //
+                std::vector<std::shared_ptr<Value>> args //
+            );
+        };
+
+        /// @struct `Read`
+        /// @brief The class contains the evaluation functions for all functions of the `Core.read` module
+        /// @note This class cannot be initialized and all functions within this class are static
+        struct Read {
+            // The constructor is deleted to make this class non-initializable
+            Read() = delete;
+
+            /// @function `eval`
+            /// @brief Evaluates a Core.read function call from the given function and its args
+            ///
+            /// @param `parser`
+            /// @param `env`
+            /// @param `function`
+            /// @param `args`
+            /// @return `Result` The result of the evaluation, nullopt if evaluating the function led to a compile error
+            [[nodiscard]] static Result eval(            //
+                Parser &parser,                          //
+                Env &env,                                //
+                FunctionNode *const function,            //
+                std::vector<std::shared_ptr<Value>> args //
+            );
+        };
+
+        /// @struct `System`
+        /// @brief The class contains the evaluation functions for all functions of the `Core.system` module
+        /// @note This class cannot be initialized and all functions within this class are static
+        struct System {
+            // The constructor is deleted to make this class non-initializable
+            System() = delete;
+
+            /// @function `eval`
+            /// @brief Evaluates a Core.system function call from the given function and its args
+            ///
+            /// @param `parser`
+            /// @param `env`
+            /// @param `function`
+            /// @param `args`
+            /// @return `Result` The result of the evaluation, nullopt if evaluating the function led to a compile error
+            [[nodiscard]] static Result eval(            //
+                Parser &parser,                          //
+                Env &env,                                //
+                FunctionNode *const function,            //
+                std::vector<std::shared_ptr<Value>> args //
+            );
+        };
+
+        /// @struct `Time`
+        /// @brief The class contains the evaluation functions for all functions of the `Core.time` module
+        /// @note This class cannot be initialized and all functions within this class are static
+        struct Time {
+            // The constructor is deleted to make this class non-initializable
+            Time() = delete;
+
+            /// @function `eval`
+            /// @brief Evaluates a Core.time function call from the given function and its args
+            ///
+            /// @param `parser`
+            /// @param `env`
+            /// @param `function`
+            /// @param `args`
+            /// @return `Result` The result of the evaluation, nullopt if evaluating the function led to a compile error
+            [[nodiscard]] static Result eval(            //
+                Parser &parser,                          //
+                Env &env,                                //
+                FunctionNode *const function,            //
+                std::vector<std::shared_ptr<Value>> args //
+            );
+        };
+    };
 };

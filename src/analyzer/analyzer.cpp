@@ -292,6 +292,8 @@ bool Analyzer::analyze_statement(Context &ctx, StatementNode &statement) {
             }
             break;
         }
+        case StatementNode::Variation::COMPTIME_DISCARD:
+            break;
         case StatementNode::Variation::CONTINUE:
             break;
         case StatementNode::Variation::DATA_FIELD_ASSIGNMENT: {

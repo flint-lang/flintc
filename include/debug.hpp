@@ -42,6 +42,7 @@
 #include "parser/ast/statements/array_assignment_node.hpp"
 #include "parser/ast/statements/assignment_node.hpp"
 #include "parser/ast/statements/catch_node.hpp"
+#include "parser/ast/statements/comptime_discard_statement.hpp"
 #include "parser/ast/statements/data_field_assignment_node.hpp"
 #include "parser/ast/statements/declaration_node.hpp"
 #include "parser/ast/statements/do_while_node.hpp"
@@ -202,6 +203,7 @@ namespace Debug {
         void print_enh_for(unsigned int indent_lvl, TreeBits &bits, const EnhForLoopNode &for_node);
         void print_switch_statement(unsigned int indent_lvl, TreeBits &bits, const SwitchStatement &switch_statement);
         void print_catch(unsigned int indent_lvl, TreeBits &bits, const CatchNode &catch_node);
+        void print_comptime_discard(unsigned int indent_lvl, TreeBits &bits, const ComptimeDiscardStatement &discard);
         void print_group_assignment(unsigned int indent_lvl, TreeBits &bits, const GroupAssignmentNode &assign);
         void print_assignment(unsigned int indent_lvl, TreeBits &bits, const AssignmentNode &assign);
         void print_array_assignment(unsigned int indent_lvl, TreeBits &bits, const ArrayAssignmentNode &assign);

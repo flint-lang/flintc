@@ -1,9 +1,9 @@
 #include "generator/generator.hpp"
 
 #include "error/error.hpp"
+#include "error/error_type.hpp"
 #include "evaluator/value/array_value.hpp"
 #include "evaluator/value/group_value.hpp"
-#include "error/error_type.hpp"
 #include "parser/ast/expressions/call_node_expression.hpp"
 #include "parser/ast/expressions/callable_call_node_expression.hpp"
 #include "parser/ast/expressions/instance_call_node_expression.hpp"
@@ -242,6 +242,8 @@ bool Generator::Allocation::generate_allocations(                        //
                 }
                 break;
             }
+            case StatementNode::Variation::COMPTIME_DISCARD:
+                break;
             case StatementNode::Variation::CONTINUE:
                 break;
             case StatementNode::Variation::DATA_FIELD_ASSIGNMENT: {

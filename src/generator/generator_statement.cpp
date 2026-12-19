@@ -107,6 +107,8 @@ bool Generator::Statement::generate_statement(      //
             const auto *node = statement->as<CatchNode>();
             return generate_catch_statement(builder, ctx, node);
         }
+        case StatementNode::Variation::COMPTIME_DISCARD:
+            return true;
         case StatementNode::Variation::CONTINUE: {
             const auto old_scope = ctx.scope;
             const auto &loop_scope = last_loop_scopes.back();

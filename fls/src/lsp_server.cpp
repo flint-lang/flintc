@@ -910,7 +910,7 @@ std::optional<LspServer::PositionInfo> LspServer::find_node_in_expr( //
             return LocalVariable{node->callable_variable, var.type, var.file_hash, var.line, var.column};
         }
         case ExpressionNode::Variation::COMPTIME:
-            ASSERT(false, "COMPTIME case not implemented yet");
+            // TODO
             return std::nullopt;
         case ExpressionNode::Variation::DATA_ACCESS: {
             const auto *node = expr->as<DataAccessNode>();
@@ -1219,6 +1219,9 @@ std::optional<LspServer::PositionInfo> LspServer::find_node_in_stmt( //
                 }
             }
             return find_node_in_scope(ns, node->scope.get(), line, col);
+        }
+        case StatementNode::Variation::COMPTIME_DISCARD: {
+            return std::nullopt;
         }
         case StatementNode::Variation::CONTINUE: {
             return std::nullopt;

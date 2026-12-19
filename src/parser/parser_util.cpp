@@ -1154,10 +1154,6 @@ std::optional<Parser::CreateCallBaseRet> Parser::create_call_base( //
             if (!is_comptime) {
                 break;
             }
-            if (function->visibility == FunctionNode::Visibility::CORE) {
-                // TODO: Add support for evaluating Core module functions at comptime
-                UNREACHABLE();
-            }
             THROW_ERR(ErrCallOfExternFunctionAtComptime, ERR_PARSING, file_hash, get_pos_triple(ctx.tokens), function->name);
             return std::nullopt;
         case FunctionNode::EvalDomain::COMPTIME:

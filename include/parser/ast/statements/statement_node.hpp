@@ -42,6 +42,7 @@ class StatementNode : public ASTNode {
         CALL,
         CALLABLE_CALL,
         CATCH,
+        COMPTIME_DISCARD,
         CONTINUE,
         DATA_FIELD_ASSIGNMENT,
         DECLARATION,

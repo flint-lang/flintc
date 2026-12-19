@@ -1,5 +1,8 @@
 use "../utils.ft"
 
+use Core.assert
+use Core.system
+
 test "0601":
 	str path = "regression/0601-0650";
 	str file = "0601.ft";
@@ -24,3 +27,11 @@ test "0605":
 	str path = "regression/0601-0650";
 	str file = "0605.ft";
 	test_file_ok($"{path}/{file}", "x.[0, 1, 2] = (20, 10, 10)\ny.[0, 1, 2] = (10, 20, 20)\n");
+
+test "0606":
+	str path = "regression/0601-0650";
+	str file = "0606.ft";
+	_ = compile_v(none, $"{path}/{file}", str[_]{}, 0, "This prints at comptime!\nA\n,\n-10\n20\n-20\n30\n-30\n40\n-40\n3.14\n6.28\ntrue\nfalse\n");
+	(exit_code, output) := system_command("./main");
+	assert(exit_code == 0);
+	assert(output == "");

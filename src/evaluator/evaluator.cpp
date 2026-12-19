@@ -13,6 +13,7 @@
 #include "parser/ast/expressions/comptime_node.hpp"
 #include "parser/ast/expressions/variable_node.hpp"
 #include "parser/ast/statements/assignment_node.hpp"
+#include "parser/ast/statements/call_node_statement.hpp"
 #include "parser/ast/statements/declaration_node.hpp"
 #include "parser/ast/statements/return_node.hpp"
 #include "parser/ast/statements/statement_node.hpp"
@@ -107,10 +108,48 @@ bool Evaluator::eval_stmt(Parser &parser, Env &env, StatementNode *const stmt) {
             // TODO
             UNREACHABLE();
             break;
-        case StatementNode::Variation::CALL:
-            // TODO
-            UNREACHABLE();
+        case StatementNode::Variation::CALL: {
+            // TODO: mut arguments currently only propagate writes through shared values (arrays). Once non-array mut values (data) exist,
+            // arguments need to be evaluated as RLVALUEs so the callee can write back into the caller's slot
+            auto *const node = stmt->as<CallNodeStatement>();
+            std::vector<std::shared_ptr<Value>> args;
+            for (size_t i = 0; i < node->arguments.size(); i++) {
+                if (!eval_expr(parser, env, node->arguments.at(i).first.get(), Mode::RVALUE)) {
+                    return false;
+                }
+                if (!env.result.has_value()) {
+                    return false;
+                }
+                args.emplace_back(env.result.value());
+            }
+            if (node->function->visibility == FunctionNode::Visibility::CORE) {
+                Core::Result result = Core::eval(parser, env, node->function, args);
+                if (!result.has_value()) {
+                    return false;
+                }
+                switch (result.value().size()) {
+                    case 0:
+                        break;
+                    case 1:
+                        env.result = result.value().front();
+                        break;
+                    default: {
+                        env.result = std::make_shared<GroupValue>(parser.file_node_ptr->file_namespace.get(), result.value());
+                        break;
+                    }
+                }
+                return true;
+            }
+            const auto &[result, evaluated] = eval_function(parser, node->function, args);
+            if (!evaluated) {
+                return false;
+            }
+            if (!result.has_value()) {
+                return false;
+            }
+            env.result = result;
             break;
+        }
         case StatementNode::Variation::CALLABLE_CALL:
             // TODO
             UNREACHABLE();
@@ -119,6 +158,9 @@ bool Evaluator::eval_stmt(Parser &parser, Env &env, StatementNode *const stmt) {
             // TODO
             UNREACHABLE();
             break;
+        case StatementNode::Variation::COMPTIME_DISCARD:
+            // Should never happen
+            UNREACHABLE();
         case StatementNode::Variation::CONTINUE:
             // TODO
             UNREACHABLE();
@@ -325,7 +367,8 @@ bool Evaluator::eval_expr(Parser &parser, Env &env, ExpressionNode *const expr, 
             return eval_binop(parser, env, expr->as<BinaryOpNode>());
         case ExpressionNode::Variation::CALL: {
             ASSERT(mode == Mode::RVALUE);
-            // TODO: Once complex comptime values (like data) exist the arguments need to be RLVALUEs
+            // TODO: mut arguments currently only propagate writes through shared values (arrays). Once non-array mut values (data) exist,
+            // arguments need to be evaluated as RLVALUEs so the callee can write back into the caller's slot
             auto *const node = expr->as<CallNodeExpression>();
             std::vector<std::shared_ptr<Value>> args;
             for (size_t i = 0; i < node->arguments.size(); i++) {
@@ -336,6 +379,24 @@ bool Evaluator::eval_expr(Parser &parser, Env &env, ExpressionNode *const expr, 
                     return false;
                 }
                 args.emplace_back(env.result.value());
+            }
+            if (node->function->visibility == FunctionNode::Visibility::CORE) {
+                Core::Result result = Core::eval(parser, env, node->function, args);
+                if (!result.has_value()) {
+                    return false;
+                }
+                switch (result.value().size()) {
+                    case 0:
+                        break;
+                    case 1:
+                        env.result = result.value().front();
+                        break;
+                    default: {
+                        env.result = std::make_shared<GroupValue>(parser.file_node_ptr->file_namespace.get(), result.value());
+                        break;
+                    }
+                }
+                return true;
             }
             const auto &[result, evaluated] = eval_function(parser, node->function, args);
             if (!evaluated) {
@@ -1029,4 +1090,42 @@ bool Evaluator::eval_literal([[maybe_unused]] Env &env, LiteralNode *const liter
     } else {
         UNREACHABLE();
     }
+}
+
+Evaluator::Core::Result Evaluator::Core::eval( //
+    Parser &parser,                            //
+    Env &env,                                  //
+    FunctionNode *const function,              //
+    std::vector<std::shared_ptr<Value>> args   //
+) {
+    ASSERT(function->visibility == FunctionNode::Visibility::CORE);
+    const Namespace *const fn_ns = function->file_hash.get_namespace();
+    for (const auto &mod : parser.core_root_namespace->public_symbols.aliased_imports) {
+        if (mod.second != fn_ns) {
+            continue;
+        }
+        if (mod.first == "array") {
+            return Array::eval(parser, env, function, args);
+        } else if (mod.first == "assert") {
+            return Assert::eval(parser, env, function, args);
+        } else if (mod.first == "env") {
+            return EnvModule::eval(parser, env, function, args);
+        } else if (mod.first == "filesystem") {
+            return Filesystem::eval(parser, env, function, args);
+        } else if (mod.first == "math") {
+            return Math::eval(parser, env, function, args);
+        } else if (mod.first == "parse") {
+            return Parse::eval(parser, env, function, args);
+        } else if (mod.first == "print") {
+            return Print::eval(parser, env, function, args);
+        } else if (mod.first == "read") {
+            return Read::eval(parser, env, function, args);
+        } else if (mod.first == "system") {
+            return System::eval(parser, env, function, args);
+        } else if (mod.first == "time") {
+            return Time::eval(parser, env, function, args);
+        }
+        break;
+    }
+    UNREACHABLE();
 }
