@@ -14,7 +14,7 @@ class BoolValue : public Value {
         return Variation::BOOL;
     }
 
-    std::string to_string() const override {
+    std::string to_string([[maybe_unused]] const bool include_wrappers) const override {
         return value ? "true" : "false";
     }
 

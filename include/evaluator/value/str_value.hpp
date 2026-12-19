@@ -14,7 +14,10 @@ class StrValue : public Value {
         return Variation::STR;
     }
 
-    std::string to_string() const override {
+    std::string to_string(const bool include_wrappers) const override {
+        if (!include_wrappers) {
+            return value;
+        }
         return "\"" + value + "\"";
     }
 

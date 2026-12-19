@@ -1,0 +1,10 @@
+use Core.print
+
+def wrapper():
+	i32 x = 10;
+	str hi = "Hello";
+	print($"(x, hi) = {(x, hi)}\n");
+
+def main():
+	@wrapper();
+	wrapper();

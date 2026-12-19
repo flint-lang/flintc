@@ -26,13 +26,13 @@ class GroupValue : public Value {
         return Variation::GROUP;
     }
 
-    std::string to_string() const override {
+    std::string to_string(const bool include_wrappers) const override {
         std::string str = "(";
         for (size_t i = 0; i < values.size(); i++) {
             if (i > 0) {
                 str += ", ";
             }
-            str += values.at(i)->to_string();
+            str += values.at(i)->to_string(include_wrappers);
         }
         str += ")";
         return str;

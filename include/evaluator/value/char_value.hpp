@@ -14,8 +14,11 @@ class CharValue : public Value {
         return Variation::CHAR;
     }
 
-    std::string to_string() const override {
-        return "'" + std::string(value, 1) + "'";
+    std::string to_string(const bool include_wrappers) const override {
+        if (!include_wrappers) {
+            return std::string(1, value);
+        }
+        return "'" + std::string(1, value) + "'";
     }
 
     /// @var `value`

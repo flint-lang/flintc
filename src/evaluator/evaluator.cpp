@@ -562,9 +562,7 @@ bool Evaluator::eval_expr(Parser &parser, Env &env, ExpressionNode *const expr, 
             UNREACHABLE();
             break;
         case ExpressionNode::Variation::STRING_INTERPOLATION:
-            // TODO
-            UNREACHABLE();
-            break;
+            return eval_string_interpolation(parser, env, expr->as<StringInterpolationNode>());
         case ExpressionNode::Variation::SWITCH_EXPRESSION:
             // TODO
             UNREACHABLE();
@@ -615,6 +613,29 @@ bool Evaluator::eval_expr(Parser &parser, Env &env, ExpressionNode *const expr, 
             UNREACHABLE();
             break;
     }
+    return true;
+}
+
+bool Evaluator::eval_string_interpolation(Parser &parser, Env &env, StringInterpolationNode *const interpol) {
+    std::stringstream built_string;
+    for (const auto &elem : interpol->string_content) {
+        if (std::holds_alternative<std::unique_ptr<LiteralNode>>(elem)) {
+            const auto &lit = std::get<std::unique_ptr<LiteralNode>>(elem);
+            ASSERT(std::holds_alternative<LitStr>(lit->value));
+            built_string << std::get<LitStr>(lit->value).value;
+        } else {
+            const auto &expr_ptr = std::get<std::unique_ptr<ExpressionNode>>(elem);
+            const bool expr_evaluated = eval_expr(parser, env, expr_ptr.get(), Mode::RVALUE);
+            const auto expr = env.result;
+            env.result = std::nullopt;
+
+            if (!expr_evaluated || !expr.has_value()) {
+                return false;
+            }
+            built_string << expr.value()->to_string(false);
+        }
+    }
+    env.result = std::make_shared<StrValue>(interpol->file_hash, interpol->get_pos(), built_string.str());
     return true;
 }
 

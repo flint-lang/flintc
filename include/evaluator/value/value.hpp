@@ -41,8 +41,9 @@ class Value {
     /// @function `to_string`
     /// @brief Converts this value to its string representation
     ///
+    /// @param `include_wrappers` Whether to include the value wrappers, like the double ticks for strings or single ticks for chars
     /// @return `std::string` The string representation of this comptime value
-    virtual std::string to_string() const = 0;
+    virtual std::string to_string(const bool include_wrappers = true) const = 0;
 
     /// @function `as`
     /// @brief Casts this value to the requested value, but the requested value must be a child type of this class

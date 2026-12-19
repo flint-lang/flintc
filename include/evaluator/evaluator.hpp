@@ -86,6 +86,15 @@ class Evaluator {
     /// @return `bool` Whether the expression was fully evaluated or failed
     [[nodiscard]] static bool eval_expr(Parser &parser, Env &env, ExpressionNode *const expr, const Mode mode);
 
+    /// @function `eval_string_interpolation`
+    /// @brief Evaluates the given string interpolation expression and returns the interpolated string literal resulting from it
+    ///
+    /// @param `parser` The parser instance in which to evaluate the given string interpolation. Needed for on-demand parsing
+    /// @param `env` The environment of the evaluation containing variables etc
+    /// @param `interpol` The string interpolation to evaluate
+    /// @return `bool` Whether the string interpolation was fully evaluated or failed
+    [[nodiscard]] static bool eval_string_interpolation(Parser &parser, Env &env, StringInterpolationNode *const interpol);
+
     /// @function `eval_binop`
     /// @brief Evaluates the given binary operator expression and returns the compile-time value resulting from it
     ///

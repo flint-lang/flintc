@@ -48,7 +48,7 @@ class ArrayValue : public Value {
         return Variation::ARRAY;
     }
 
-    std::string to_string() const override {
+    std::string to_string(const bool include_wrappers) const override {
         std::stringstream ss;
         const auto *arr_type = type->as<ArrayType>();
         ss << arr_type->type->to_string();
@@ -65,7 +65,7 @@ class ArrayValue : public Value {
             if (i > 0) {
                 ss << ", ";
             }
-            ss << data.at(i)->to_string();
+            ss << data.at(i)->to_string(include_wrappers);
         }
         ss << "}";
         return ss.str();
