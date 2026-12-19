@@ -8,8 +8,8 @@
 /// @brief Represents compile-time group values
 class GroupValue : public Value {
   public:
-    explicit GroupValue(Namespace *const ns, std::vector<std::shared_ptr<Value>> &values) :
-        Value(Type::get_primitive_type("void")),
+    explicit GroupValue(const PosTriple &pos, Namespace *const ns, std::vector<std::shared_ptr<Value>> &values) :
+        Value(ns->namespace_hash, pos, Type::get_primitive_type("void")),
         values(values) {
         std::vector<std::shared_ptr<Type>> types;
         for (const auto &value : this->values) {

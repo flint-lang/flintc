@@ -9,8 +9,13 @@
 /// @brief Represents compile-time array values
 class ArrayValue : public Value {
   public:
-    explicit ArrayValue(const std::shared_ptr<Value> &value, const std::shared_ptr<Type> &type) :
-        Value(type) {
+    explicit ArrayValue(                     //
+        const Hash &hash,                    //
+        const PosTriple &pos,                //
+        const std::shared_ptr<Value> &value, //
+        const std::shared_ptr<Type> &type    //
+        ) :
+        Value(hash, pos, type) {
         ASSERT(type->get_variation() == Type::Variation::ARRAY);
         ASSERT(type->as<ArrayType>()->sizes.has_value());
         sizes = type->as<ArrayType>()->sizes.value();
@@ -21,8 +26,13 @@ class ArrayValue : public Value {
         data = std::vector<std::shared_ptr<Value>>(total_size, value);
     }
 
-    explicit ArrayValue(const std::vector<std::shared_ptr<Value>> &data, const std::shared_ptr<Type> &type) :
-        Value(type),
+    explicit ArrayValue(                                 //
+        const Hash &hash,                                //
+        const PosTriple &pos,                            //
+        const std::vector<std::shared_ptr<Value>> &data, //
+        const std::shared_ptr<Type> &type                //
+        ) :
+        Value(hash, pos, type),
         data(data) {
         ASSERT(type->get_variation() == Type::Variation::ARRAY);
         ASSERT(type->as<ArrayType>()->sizes.has_value());

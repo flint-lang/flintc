@@ -7,8 +7,8 @@
 /// @brief Represents compile-time floating point values
 class FloatValue : public Value {
   public:
-    explicit FloatValue(const APFloat &value) :
-        Value(Type::get_primitive_type("float")),
+    explicit FloatValue(const Hash &hash, const PosTriple &pos, const APFloat &value) :
+        Value(hash, pos, Type::get_primitive_type("float")),
         value(value) {}
 
     Variation get_variation() const override {

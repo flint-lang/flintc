@@ -6,8 +6,8 @@
 /// @brief Represents compile-time known string values
 class StrValue : public Value {
   public:
-    explicit StrValue(const std::string &value) :
-        Value(Type::get_primitive_type("type.flint.str.lit")),
+    explicit StrValue(const Hash &hash, const PosTriple &pos, const std::string &value) :
+        Value(hash, pos, Type::get_primitive_type("type.flint.str.lit")),
         value(value) {}
 
     Variation get_variation() const override {

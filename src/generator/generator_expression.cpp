@@ -3012,7 +3012,8 @@ Generator::group_mapping Generator::Expression::generate_comptime_value( //
                 || lit_type == "i8" || lit_type == "i16" || lit_type == "i32" || lit_type == "i64"     //
             ) {
                 const APInt lit_int = lit_float.to_apint();
-                const ComptimeNode tmp_value(comptime_node->file_hash, pos, std::make_shared<IntValue>(lit_int), comptime_node->type);
+                const std::shared_ptr<Value> &tmp_int = std::make_shared<IntValue>(comptime_node->file_hash, pos, lit_int);
+                const ComptimeNode tmp_value(comptime_node->file_hash, pos, tmp_int, comptime_node->type);
                 return generate_comptime_value(builder, ctx, garbage, expr_depth, &tmp_value);
             } else if (lit_type == "float") {
                 // Compile-time type of literal which was not resolved to be a different type

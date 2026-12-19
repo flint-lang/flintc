@@ -1,5 +1,6 @@
 #pragma once
 
+#include "parser/hash.hpp"
 #include "parser/type/type.hpp"
 
 /// @class `Value`
@@ -7,7 +8,13 @@
 /// which all explicit values extend from.
 class Value {
   protected:
-    explicit Value(const std::shared_ptr<Type> &type) :
+    explicit Value(                       //
+        const Hash &hash,                 //
+        const PosTriple &pos,             //
+        const std::shared_ptr<Type> &type //
+        ) :
+        hash(hash),
+        pos(pos),
         type(type) {}
 
   public:
@@ -60,6 +67,14 @@ class Value {
         return static_cast<T *>(this);
 #endif
     }
+
+    /// @var `Hash`
+    /// @brief The Hash of the file this comptime value originated from
+    Hash hash;
+
+    /// @var `pos`
+    /// @brief The position in the file this comptime value originated from
+    PosTriple pos;
 
     /// @var `type`
     /// @brief The type of this compile-time value

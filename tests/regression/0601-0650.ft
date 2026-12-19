@@ -35,3 +35,8 @@ test "0606":
 	(exit_code, output) := system_command("./main");
 	assert(exit_code == 0);
 	assert(output == "");
+
+test "0607":
+	str path = "regression/0601-0650";
+	str file = "0607.ft";
+	test_file_fail($"{path}/{file}", "Generation Error at regression/0601-0650/0607.ft:4:15\n└─┬┤E0000│\n3 │ def main():\n4 │ »   @print(u8(250 + 30));\n┌─┴───────────────┘\n├─ Integer literal is too large to fit into target type 'u8'\n└─ The largest allowed value is '255'\n");

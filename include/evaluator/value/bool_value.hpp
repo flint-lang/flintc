@@ -6,8 +6,8 @@
 /// @brief Represents compile-time known boolean values
 class BoolValue : public Value {
   public:
-    explicit BoolValue(const bool value) :
-        Value(Type::get_primitive_type("bool")),
+    explicit BoolValue(const Hash &hash, const PosTriple &pos, const bool value) :
+        Value(hash, pos, Type::get_primitive_type("bool")),
         value(value) {}
 
     Variation get_variation() const override {

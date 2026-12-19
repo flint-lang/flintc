@@ -352,7 +352,7 @@ bool Evaluator::eval_expr(Parser &parser, Env &env, ExpressionNode *const expr, 
             if (!parser.file_node_ptr->file_namespace->add_type(array_type)) {
                 array_type = parser.file_node_ptr->file_namespace->get_type_from_str(array_type->to_string()).value();
             }
-            env.result = make_shared<ArrayValue>(env.result.value(), array_type);
+            env.result = make_shared<ArrayValue>(expr->file_hash, expr->get_pos(), env.result.value(), array_type);
             break;
         }
         case ExpressionNode::Variation::BINARY_OP:
@@ -385,7 +385,8 @@ bool Evaluator::eval_expr(Parser &parser, Env &env, ExpressionNode *const expr, 
                         env.result = result.value().front();
                         break;
                     default: {
-                        env.result = std::make_shared<GroupValue>(parser.file_node_ptr->file_namespace.get(), result.value());
+                        env.result =
+                            std::make_shared<GroupValue>(expr->get_pos(), parser.file_node_ptr->file_namespace.get(), result.value());
                         break;
                     }
                 }
@@ -423,7 +424,7 @@ bool Evaluator::eval_expr(Parser &parser, Env &env, ExpressionNode *const expr, 
                 }
                 results.emplace_back(env.result.value());
             }
-            env.result = std::make_shared<GroupValue>(expr->file_hash.get_namespace(), results);
+            env.result = std::make_shared<GroupValue>(expr->get_pos(), expr->file_hash.get_namespace(), results);
             break;
         }
         case ExpressionNode::Variation::GROUPED_ARRAY_ACCESS:
@@ -550,7 +551,7 @@ bool Evaluator::eval_binop(Parser &parser, Env &env, BinaryOpNode *const binop) 
                             if (!result.has_value()) {
                                 return false;
                             }
-                            env.result = std::make_shared<CharValue>(result.value());
+                            env.result = std::make_shared<CharValue>(binop->file_hash, binop->get_pos(), result.value());
                             return true;
                         }
                         case Value::Variation::INT: {
@@ -560,11 +561,13 @@ bool Evaluator::eval_binop(Parser &parser, Env &env, BinaryOpNode *const binop) 
                             if (!result.has_value()) {
                                 return false;
                             }
-                            env.result = std::make_shared<CharValue>(result.value());
+                            env.result = std::make_shared<CharValue>(binop->file_hash, binop->get_pos(), result.value());
                             return true;
                         }
                         case Value::Variation::STR:
-                            env.result = std::make_shared<StrValue>(std::string(1, lhs_char->value) + rhs.value()->as<StrValue>()->value);
+                            env.result = std::make_shared<StrValue>(                                                                     //
+                                binop->file_hash, binop->get_pos(), std::string(1, lhs_char->value) + rhs.value()->as<StrValue>()->value //
+                            );
                             return true;
                         default:
                             break;
@@ -575,10 +578,14 @@ bool Evaluator::eval_binop(Parser &parser, Env &env, BinaryOpNode *const binop) 
                     const FloatValue *lhs_float = lhs.value()->as<FloatValue>();
                     switch (rhs.value()->get_variation()) {
                         case Value::Variation::FLOAT:
-                            env.result = std::make_shared<FloatValue>(lhs_float->value + rhs.value()->as<FloatValue>()->value);
+                            env.result = std::make_shared<FloatValue>(                                                      //
+                                binop->file_hash, binop->get_pos(), lhs_float->value + rhs.value()->as<FloatValue>()->value //
+                            );
                             return true;
                         case Value::Variation::INT:
-                            env.result = std::make_shared<FloatValue>(lhs_float->value + rhs.value()->as<IntValue>()->value);
+                            env.result = std::make_shared<FloatValue>(                                                    //
+                                binop->file_hash, binop->get_pos(), lhs_float->value + rhs.value()->as<IntValue>()->value //
+                            );
                             return true;
                         default:
                             break;
@@ -589,10 +596,14 @@ bool Evaluator::eval_binop(Parser &parser, Env &env, BinaryOpNode *const binop) 
                     const IntValue *lhs_int = lhs.value()->as<IntValue>();
                     switch (rhs.value()->get_variation()) {
                         case Value::Variation::FLOAT:
-                            env.result = std::make_shared<FloatValue>(APFloat(lhs_int->value) + rhs.value()->as<FloatValue>()->value);
+                            env.result = std::make_shared<FloatValue>(                                                             //
+                                binop->file_hash, binop->get_pos(), APFloat(lhs_int->value) + rhs.value()->as<FloatValue>()->value //
+                            );
                             return true;
                         case Value::Variation::INT:
-                            env.result = std::make_shared<IntValue>(lhs_int->value + rhs.value()->as<IntValue>()->value);
+                            env.result = std::make_shared<IntValue>(                                                    //
+                                binop->file_hash, binop->get_pos(), lhs_int->value + rhs.value()->as<IntValue>()->value //
+                            );
                             return true;
                         default:
                             break;
@@ -603,16 +614,24 @@ bool Evaluator::eval_binop(Parser &parser, Env &env, BinaryOpNode *const binop) 
                     const StrValue *lhs_str = lhs.value()->as<StrValue>();
                     switch (rhs.value()->get_variation()) {
                         case Value::Variation::CHAR:
-                            env.result = std::make_shared<StrValue>(lhs_str->value + std::string(1, rhs.value()->as<CharValue>()->value));
+                            env.result = std::make_shared<StrValue>(                                                                     //
+                                binop->file_hash, binop->get_pos(), lhs_str->value + std::string(1, rhs.value()->as<CharValue>()->value) //
+                            );
                             return true;
                         case Value::Variation::FLOAT:
-                            env.result = std::make_shared<StrValue>(lhs_str->value + rhs.value()->as<FloatValue>()->value.to_string());
+                            env.result = std::make_shared<StrValue>(                                                                  //
+                                binop->file_hash, binop->get_pos(), lhs_str->value + rhs.value()->as<FloatValue>()->value.to_string() //
+                            );
                             return true;
                         case Value::Variation::INT:
-                            env.result = std::make_shared<StrValue>(lhs_str->value + rhs.value()->as<IntValue>()->value.to_string());
+                            env.result = std::make_shared<StrValue>(                                                                //
+                                binop->file_hash, binop->get_pos(), lhs_str->value + rhs.value()->as<IntValue>()->value.to_string() //
+                            );
                             return true;
                         case Value::Variation::STR:
-                            env.result = std::make_shared<StrValue>(lhs_str->value + rhs.value()->as<StrValue>()->value);
+                            env.result = std::make_shared<StrValue>(                                                    //
+                                binop->file_hash, binop->get_pos(), lhs_str->value + rhs.value()->as<StrValue>()->value //
+                            );
                             return true;
                         default:
                             break;
@@ -637,7 +656,7 @@ bool Evaluator::eval_binop(Parser &parser, Env &env, BinaryOpNode *const binop) 
                                 env.result = std::nullopt;
                                 return false;
                             }
-                            env.result = std::make_shared<CharValue>(result.value());
+                            env.result = std::make_shared<CharValue>(binop->file_hash, binop->get_pos(), result.value());
                             return true;
                         }
                         case Value::Variation::INT: {
@@ -648,7 +667,7 @@ bool Evaluator::eval_binop(Parser &parser, Env &env, BinaryOpNode *const binop) 
                                 env.result = std::nullopt;
                                 return false;
                             }
-                            env.result = std::make_shared<CharValue>(result.value());
+                            env.result = std::make_shared<CharValue>(binop->file_hash, binop->get_pos(), result.value());
                             return true;
                         }
                         default:
@@ -660,10 +679,14 @@ bool Evaluator::eval_binop(Parser &parser, Env &env, BinaryOpNode *const binop) 
                     const FloatValue *lhs_float = lhs.value()->as<FloatValue>();
                     switch (rhs.value()->get_variation()) {
                         case Value::Variation::FLOAT:
-                            env.result = std::make_shared<FloatValue>(lhs_float->value - rhs.value()->as<FloatValue>()->value);
+                            env.result = std::make_shared<FloatValue>(                                                      //
+                                binop->file_hash, binop->get_pos(), lhs_float->value - rhs.value()->as<FloatValue>()->value //
+                            );
                             return true;
                         case Value::Variation::INT:
-                            env.result = std::make_shared<FloatValue>(lhs_float->value - rhs.value()->as<IntValue>()->value);
+                            env.result = std::make_shared<FloatValue>(                                                    //
+                                binop->file_hash, binop->get_pos(), lhs_float->value - rhs.value()->as<IntValue>()->value //
+                            );
                             return true;
                         default:
                             break;
@@ -674,10 +697,14 @@ bool Evaluator::eval_binop(Parser &parser, Env &env, BinaryOpNode *const binop) 
                     const IntValue *lhs_int = lhs.value()->as<IntValue>();
                     switch (rhs.value()->get_variation()) {
                         case Value::Variation::FLOAT:
-                            env.result = std::make_shared<FloatValue>(APFloat(lhs_int->value) - rhs.value()->as<FloatValue>()->value);
+                            env.result = std::make_shared<FloatValue>(                                                             //
+                                binop->file_hash, binop->get_pos(), APFloat(lhs_int->value) - rhs.value()->as<FloatValue>()->value //
+                            );
                             return true;
                         case Value::Variation::INT:
-                            env.result = std::make_shared<IntValue>(lhs_int->value - rhs.value()->as<IntValue>()->value);
+                            env.result = std::make_shared<IntValue>(                                                    //
+                                binop->file_hash, binop->get_pos(), lhs_int->value - rhs.value()->as<IntValue>()->value //
+                            );
                             return true;
                         default:
                             break;
@@ -702,7 +729,7 @@ bool Evaluator::eval_binop(Parser &parser, Env &env, BinaryOpNode *const binop) 
                                 env.result = std::nullopt;
                                 return false;
                             }
-                            env.result = std::make_shared<CharValue>(result.value());
+                            env.result = std::make_shared<CharValue>(binop->file_hash, binop->get_pos(), result.value());
                             return true;
                         }
                         case Value::Variation::INT: {
@@ -714,7 +741,7 @@ bool Evaluator::eval_binop(Parser &parser, Env &env, BinaryOpNode *const binop) 
                                 env.result = std::nullopt;
                                 return false;
                             }
-                            env.result = std::make_shared<CharValue>(result.value());
+                            env.result = std::make_shared<CharValue>(binop->file_hash, binop->get_pos(), result.value());
                             return true;
                         }
                         default:
@@ -726,10 +753,14 @@ bool Evaluator::eval_binop(Parser &parser, Env &env, BinaryOpNode *const binop) 
                     const FloatValue *lhs_float = lhs.value()->as<FloatValue>();
                     switch (rhs.value()->get_variation()) {
                         case Value::Variation::FLOAT:
-                            env.result = std::make_shared<FloatValue>(lhs_float->value * rhs.value()->as<FloatValue>()->value);
+                            env.result = std::make_shared<FloatValue>(                                                      //
+                                binop->file_hash, binop->get_pos(), lhs_float->value * rhs.value()->as<FloatValue>()->value //
+                            );
                             return true;
                         case Value::Variation::INT:
-                            env.result = std::make_shared<FloatValue>(lhs_float->value * rhs.value()->as<IntValue>()->value);
+                            env.result = std::make_shared<FloatValue>(                                                    //
+                                binop->file_hash, binop->get_pos(), lhs_float->value * rhs.value()->as<IntValue>()->value //
+                            );
                             return true;
                         default:
                             break;
@@ -740,10 +771,14 @@ bool Evaluator::eval_binop(Parser &parser, Env &env, BinaryOpNode *const binop) 
                     const IntValue *lhs_int = lhs.value()->as<IntValue>();
                     switch (rhs.value()->get_variation()) {
                         case Value::Variation::FLOAT:
-                            env.result = std::make_shared<FloatValue>(APFloat(lhs_int->value) * rhs.value()->as<FloatValue>()->value);
+                            env.result = std::make_shared<FloatValue>(                                                             //
+                                binop->file_hash, binop->get_pos(), APFloat(lhs_int->value) * rhs.value()->as<FloatValue>()->value //
+                            );
                             return true;
                         case Value::Variation::INT:
-                            env.result = std::make_shared<IntValue>(lhs_int->value * rhs.value()->as<IntValue>()->value);
+                            env.result = std::make_shared<IntValue>(                                                    //
+                                binop->file_hash, binop->get_pos(), lhs_int->value * rhs.value()->as<IntValue>()->value //
+                            );
                             return true;
                         default:
                             break;
@@ -768,7 +803,7 @@ bool Evaluator::eval_binop(Parser &parser, Env &env, BinaryOpNode *const binop) 
                                 env.result = std::nullopt;
                                 return false;
                             }
-                            env.result = std::make_shared<CharValue>(result.value());
+                            env.result = std::make_shared<CharValue>(binop->file_hash, binop->get_pos(), result.value());
                             return true;
                         }
                         case Value::Variation::INT: {
@@ -780,7 +815,7 @@ bool Evaluator::eval_binop(Parser &parser, Env &env, BinaryOpNode *const binop) 
                                 env.result = std::nullopt;
                                 return false;
                             }
-                            env.result = std::make_shared<CharValue>(result.value());
+                            env.result = std::make_shared<CharValue>(binop->file_hash, binop->get_pos(), result.value());
                             return true;
                         }
                         default:
@@ -792,10 +827,14 @@ bool Evaluator::eval_binop(Parser &parser, Env &env, BinaryOpNode *const binop) 
                     const FloatValue *lhs_float = lhs.value()->as<FloatValue>();
                     switch (rhs.value()->get_variation()) {
                         case Value::Variation::FLOAT:
-                            env.result = std::make_shared<FloatValue>(lhs_float->value / rhs.value()->as<FloatValue>()->value);
+                            env.result = std::make_shared<FloatValue>(                                                      //
+                                binop->file_hash, binop->get_pos(), lhs_float->value / rhs.value()->as<FloatValue>()->value //
+                            );
                             return true;
                         case Value::Variation::INT:
-                            env.result = std::make_shared<FloatValue>(lhs_float->value / rhs.value()->as<IntValue>()->value);
+                            env.result = std::make_shared<FloatValue>(                                                    //
+                                binop->file_hash, binop->get_pos(), lhs_float->value / rhs.value()->as<IntValue>()->value //
+                            );
                             return true;
                         default:
                             break;
@@ -806,11 +845,15 @@ bool Evaluator::eval_binop(Parser &parser, Env &env, BinaryOpNode *const binop) 
                     const IntValue *lhs_int = lhs.value()->as<IntValue>();
                     switch (rhs.value()->get_variation()) {
                         case Value::Variation::FLOAT: {
-                            env.result = std::make_shared<FloatValue>(APFloat(lhs_int->value) / rhs.value()->as<FloatValue>()->value);
+                            env.result = std::make_shared<FloatValue>(                                                             //
+                                binop->file_hash, binop->get_pos(), APFloat(lhs_int->value) / rhs.value()->as<FloatValue>()->value //
+                            );
                             return true;
                         }
                         case Value::Variation::INT:
-                            env.result = std::make_shared<IntValue>(lhs_int->value / rhs.value()->as<IntValue>()->value);
+                            env.result = std::make_shared<IntValue>(                                                    //
+                                binop->file_hash, binop->get_pos(), lhs_int->value / rhs.value()->as<IntValue>()->value //
+                            );
                             return true;
                         default:
                             break;
@@ -835,7 +878,7 @@ bool Evaluator::eval_binop(Parser &parser, Env &env, BinaryOpNode *const binop) 
                                 env.result = std::nullopt;
                                 return false;
                             }
-                            env.result = std::make_shared<CharValue>(result.value());
+                            env.result = std::make_shared<CharValue>(binop->file_hash, binop->get_pos(), result.value());
                             return true;
                         }
                         case Value::Variation::INT: {
@@ -847,7 +890,7 @@ bool Evaluator::eval_binop(Parser &parser, Env &env, BinaryOpNode *const binop) 
                                 env.result = std::nullopt;
                                 return false;
                             }
-                            env.result = std::make_shared<CharValue>(result.value());
+                            env.result = std::make_shared<CharValue>(binop->file_hash, binop->get_pos(), result.value());
                             return true;
                         }
                         default:
@@ -859,10 +902,14 @@ bool Evaluator::eval_binop(Parser &parser, Env &env, BinaryOpNode *const binop) 
                     const FloatValue *lhs_float = lhs.value()->as<FloatValue>();
                     switch (rhs.value()->get_variation()) {
                         case Value::Variation::FLOAT:
-                            env.result = std::make_shared<FloatValue>(lhs_float->value ^ rhs.value()->as<FloatValue>()->value);
+                            env.result = std::make_shared<FloatValue>(                                                      //
+                                binop->file_hash, binop->get_pos(), lhs_float->value ^ rhs.value()->as<FloatValue>()->value //
+                            );
                             return true;
                         case Value::Variation::INT:
-                            env.result = std::make_shared<FloatValue>(lhs_float->value ^ rhs.value()->as<IntValue>()->value);
+                            env.result = std::make_shared<FloatValue>(                                                    //
+                                binop->file_hash, binop->get_pos(), lhs_float->value ^ rhs.value()->as<IntValue>()->value //
+                            );
                             return true;
                         default:
                             break;
@@ -873,10 +920,14 @@ bool Evaluator::eval_binop(Parser &parser, Env &env, BinaryOpNode *const binop) 
                     const IntValue *lhs_int = lhs.value()->as<IntValue>();
                     switch (rhs.value()->get_variation()) {
                         case Value::Variation::FLOAT:
-                            env.result = std::make_shared<FloatValue>(APFloat(lhs_int->value) ^ rhs.value()->as<FloatValue>()->value);
+                            env.result = std::make_shared<FloatValue>(                                                             //
+                                binop->file_hash, binop->get_pos(), APFloat(lhs_int->value) ^ rhs.value()->as<FloatValue>()->value //
+                            );
                             return true;
                         case Value::Variation::INT:
-                            env.result = std::make_shared<IntValue>(lhs_int->value ^ rhs.value()->as<IntValue>()->value);
+                            env.result = std::make_shared<IntValue>(                                                    //
+                                binop->file_hash, binop->get_pos(), lhs_int->value ^ rhs.value()->as<IntValue>()->value //
+                            );
                             return true;
                         default:
                             break;
@@ -896,7 +947,9 @@ bool Evaluator::eval_binop(Parser &parser, Env &env, BinaryOpNode *const binop) 
                 env.result = std::nullopt;
                 return false;
             }
-            env.result = std::make_shared<BoolValue>(lhs.value()->as<BoolValue>()->value && rhs.value()->as<BoolValue>()->value);
+            env.result = std::make_shared<BoolValue>(                                                                          //
+                binop->file_hash, binop->get_pos(), lhs.value()->as<BoolValue>()->value && rhs.value()->as<BoolValue>()->value //
+            );
             return true;
         case TOK_OR:
             if (lhs.value()->get_variation() != Value::Variation::BOOL) {
@@ -907,7 +960,9 @@ bool Evaluator::eval_binop(Parser &parser, Env &env, BinaryOpNode *const binop) 
                 env.result = std::nullopt;
                 return false;
             }
-            env.result = std::make_shared<BoolValue>(lhs.value()->as<BoolValue>()->value || rhs.value()->as<BoolValue>()->value);
+            env.result = std::make_shared<BoolValue>(                                                                          //
+                binop->file_hash, binop->get_pos(), lhs.value()->as<BoolValue>()->value || rhs.value()->as<BoolValue>()->value //
+            );
             return true;
         case TOK_EQUAL_EQUAL:
         case TOK_NOT_EQUAL:
@@ -922,22 +977,22 @@ bool Evaluator::eval_binop(Parser &parser, Env &env, BinaryOpNode *const binop) 
                 const std::string &rhs_str = rhs.value()->as<StrValue>()->value;
                 switch (binop->operator_token) {
                     case TOK_EQUAL_EQUAL:
-                        env.result = std::make_shared<BoolValue>(lhs_str == rhs_str);
+                        env.result = std::make_shared<BoolValue>(binop->file_hash, binop->get_pos(), lhs_str == rhs_str);
                         return true;
                     case TOK_NOT_EQUAL:
-                        env.result = std::make_shared<BoolValue>(lhs_str != rhs_str);
+                        env.result = std::make_shared<BoolValue>(binop->file_hash, binop->get_pos(), lhs_str != rhs_str);
                         return true;
                     case TOK_LESS:
-                        env.result = std::make_shared<BoolValue>(lhs_str < rhs_str);
+                        env.result = std::make_shared<BoolValue>(binop->file_hash, binop->get_pos(), lhs_str < rhs_str);
                         return true;
                     case TOK_LESS_EQUAL:
-                        env.result = std::make_shared<BoolValue>(lhs_str <= rhs_str);
+                        env.result = std::make_shared<BoolValue>(binop->file_hash, binop->get_pos(), lhs_str <= rhs_str);
                         return true;
                     case TOK_GREATER:
-                        env.result = std::make_shared<BoolValue>(lhs_str > rhs_str);
+                        env.result = std::make_shared<BoolValue>(binop->file_hash, binop->get_pos(), lhs_str > rhs_str);
                         return true;
                     case TOK_GREATER_EQUAL:
-                        env.result = std::make_shared<BoolValue>(lhs_str >= rhs_str);
+                        env.result = std::make_shared<BoolValue>(binop->file_hash, binop->get_pos(), lhs_str >= rhs_str);
                         return true;
                     default:
                         break;
@@ -950,10 +1005,10 @@ bool Evaluator::eval_binop(Parser &parser, Env &env, BinaryOpNode *const binop) 
                 const bool rhs_bool = rhs.value()->as<BoolValue>()->value;
                 switch (binop->operator_token) {
                     case TOK_EQUAL_EQUAL:
-                        env.result = std::make_shared<BoolValue>(lhs_bool == rhs_bool);
+                        env.result = std::make_shared<BoolValue>(binop->file_hash, binop->get_pos(), lhs_bool == rhs_bool);
                         return true;
                     case TOK_NOT_EQUAL:
-                        env.result = std::make_shared<BoolValue>(lhs_bool != rhs_bool);
+                        env.result = std::make_shared<BoolValue>(binop->file_hash, binop->get_pos(), lhs_bool != rhs_bool);
                         return true;
                     default:
                         break;
@@ -994,22 +1049,22 @@ bool Evaluator::eval_binop(Parser &parser, Env &env, BinaryOpNode *const binop) 
             const bool is_less = !is_zero && diff.is_negative;
             switch (binop->operator_token) {
                 case TOK_EQUAL_EQUAL:
-                    env.result = std::make_shared<BoolValue>(is_zero);
+                    env.result = std::make_shared<BoolValue>(binop->file_hash, binop->get_pos(), is_zero);
                     return true;
                 case TOK_NOT_EQUAL:
-                    env.result = std::make_shared<BoolValue>(!is_zero);
+                    env.result = std::make_shared<BoolValue>(binop->file_hash, binop->get_pos(), !is_zero);
                     return true;
                 case TOK_LESS:
-                    env.result = std::make_shared<BoolValue>(is_less);
+                    env.result = std::make_shared<BoolValue>(binop->file_hash, binop->get_pos(), is_less);
                     return true;
                 case TOK_LESS_EQUAL:
-                    env.result = std::make_shared<BoolValue>(is_less || is_zero);
+                    env.result = std::make_shared<BoolValue>(binop->file_hash, binop->get_pos(), is_less || is_zero);
                     return true;
                 case TOK_GREATER:
-                    env.result = std::make_shared<BoolValue>(!is_zero && !is_less);
+                    env.result = std::make_shared<BoolValue>(binop->file_hash, binop->get_pos(), !is_zero && !is_less);
                     return true;
                 case TOK_GREATER_EQUAL:
-                    env.result = std::make_shared<BoolValue>(is_zero || !is_less);
+                    env.result = std::make_shared<BoolValue>(binop->file_hash, binop->get_pos(), is_zero || !is_less);
                     return true;
                 default:
                     break;
@@ -1042,23 +1097,23 @@ bool Evaluator::eval_literal([[maybe_unused]] Env &env, LiteralNode *const liter
         return false;
     } else if (std::holds_alternative<LitInt>(literal->value)) {
         const auto &lit = std::get<LitInt>(literal->value);
-        env.result = std::make_shared<IntValue>(lit.value);
+        env.result = std::make_shared<IntValue>(literal->file_hash, literal->get_pos(), lit.value);
         return true;
     } else if (std::holds_alternative<LitFloat>(literal->value)) {
         const auto &lit = std::get<LitFloat>(literal->value);
-        env.result = std::make_shared<FloatValue>(lit.value);
+        env.result = std::make_shared<FloatValue>(literal->file_hash, literal->get_pos(), lit.value);
         return true;
     } else if (std::holds_alternative<LitU8>(literal->value)) {
         const auto &lit = std::get<LitU8>(literal->value);
-        env.result = std::make_shared<CharValue>(lit.value);
+        env.result = std::make_shared<CharValue>(literal->file_hash, literal->get_pos(), lit.value);
         return true;
     } else if (std::holds_alternative<LitBool>(literal->value)) {
         const auto &lit = std::get<LitBool>(literal->value);
-        env.result = std::make_shared<BoolValue>(lit.value);
+        env.result = std::make_shared<BoolValue>(literal->file_hash, literal->get_pos(), lit.value);
         return true;
     } else if (std::holds_alternative<LitStr>(literal->value)) {
         const auto &lit = std::get<LitStr>(literal->value);
-        env.result = std::make_shared<StrValue>(lit.value);
+        env.result = std::make_shared<StrValue>(literal->file_hash, literal->get_pos(), lit.value);
         return true;
     } else {
         UNREACHABLE();

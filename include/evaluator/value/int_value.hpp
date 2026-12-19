@@ -7,8 +7,8 @@
 /// @brief Represents compile-time integer values
 class IntValue : public Value {
   public:
-    explicit IntValue(const APInt &value) :
-        Value(Type::get_primitive_type("int")),
+    explicit IntValue(const Hash &hash, const PosTriple &pos, const APInt &value) :
+        Value(hash, pos, Type::get_primitive_type("int")),
         value(value) {}
 
     Variation get_variation() const override {

@@ -28,8 +28,11 @@ Evaluator::Core::Result Evaluator::Core::Print::eval( //
         case Value::Variation::INT:
             if (param_type == "u8") {
                 // Treat it as a char value
-                // TODO: Change the 'Value' type to contain the hash and pos by itself
-                std::cout << std::string(1, arg->as<IntValue>()->value.to_iN<char>(Hash(std::string("")), PosTriple{}).value());
+                const auto &value = arg->as<IntValue>()->value.to_uN<uint8_t>(arg->hash, arg->pos);
+                if (!value.has_value()) {
+                    return std::nullopt;
+                }
+                std::cout << std::string(1, value.value());
             } else {
                 std::cout << arg->as<IntValue>()->value.to_string();
             }
