@@ -1862,10 +1862,22 @@ bool Generator::Statement::generate_declaration( //
                         "Set 'flag' property of variant '" + declaration_node->name + "' to '" + std::to_string(index.value()) +
                             "' for type '" + typecast_node->expr->type->to_string() + "'")));
             llvm::Value *value_ptr = builder.CreateStructGEP(variant_type, alloca, 1, declaration_node->name + "_value_ptr");
-            store = IR::aligned_store(builder, expr_val.value().front(), value_ptr);
-            store->setMetadata("comment",
-                llvm::MDNode::get(context,
-                    llvm::MDString::get(context, "Store actual variant value in var '" + declaration_node->name + "'")));
+            const std::shared_ptr<Type> &payload_type = typecast_node->expr->type;
+            llvm::Value *payload_val = expr_val.value().front();
+            if (payload_type->is_freeable() && !typecast_node->expr->is_producer()) {
+                llvm::Value *clone_src = payload_val;
+                if (!clone_src->getType()->isPointerTy()) {
+                    IR::aligned_store(builder, clone_src, scratchspace);
+                    clone_src = scratchspace;
+                }
+                llvm::Function *clone_fn = Memory::memory_functions.at("clone");
+                builder.CreateCall(clone_fn, {clone_src, value_ptr, builder.getInt32(payload_type->get_id())});
+            } else {
+                store = IR::aligned_store(builder, payload_val, value_ptr);
+                store->setMetadata("comment",
+                    llvm::MDNode::get(context,
+                        llvm::MDString::get(context, "Store actual variant value in var '" + declaration_node->name + "'")));
+            }
             if (declaration_node->is_persistent) {
                 builder.CreateCondBr(is_callable, decl_finished_block, merge_block);
                 decl_finished_block->moveAfter(builder.GetInsertBlock());
@@ -2178,11 +2190,22 @@ bool Generator::Statement::generate_assignment(llvm::IRBuilder<> &builder, Gener
                     llvm::MDString::get(context,
                         "Set 'flag' property of variant '" + assignment_node->name + "' to '" + std::to_string(index.value()) +
                             "' for type '" + typecast_node->expr->type->to_string() + "'")));
-            llvm::Value *value_ptr = builder.CreateStructGEP(variant_type, lhs, 1, assignment_node->name + "_value_ptr");
-            store = IR::aligned_store(builder, expr.value().front(), value_ptr);
-            store->setMetadata("comment",
-                llvm::MDNode::get(context,
-                    llvm::MDString::get(context, "Store actual variant value in var '" + assignment_node->name + "'")));
+            llvm::Value *const value_ptr = builder.CreateStructGEP(variant_type, lhs, 1, assignment_node->name + "_value_ptr");
+            const std::shared_ptr<Type> &payload_type = typecast_node->expr->type;
+            if (payload_type->is_freeable() && !typecast_node->expr->is_producer()) {
+                llvm::Value *clone_src = expr.value().front();
+                if (!clone_src->getType()->isPointerTy()) {
+                    IR::aligned_store(builder, clone_src, scratchspace);
+                    clone_src = scratchspace;
+                }
+                llvm::Function *const clone_fn = Memory::memory_functions.at("clone");
+                builder.CreateCall(clone_fn, {clone_src, value_ptr, builder.getInt32(payload_type->get_id())});
+            } else {
+                store = IR::aligned_store(builder, expr.value().front(), value_ptr);
+                store->setMetadata("comment",
+                    llvm::MDNode::get(context,
+                        llvm::MDString::get(context, "Store actual variant value in var '" + assignment_node->name + "'")));
+            }
             return true;
         }
     }

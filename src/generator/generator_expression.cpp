@@ -407,8 +407,8 @@ Generator::group_mapping Generator::Expression::generate_literal( //
     }
     if (std::holds_alternative<LitVariant>(literal_node->value)) {
         const LitVariant &variant = std::get<LitVariant>(literal_node->value);
-        const VariantType *variant_type = variant.variant_type->as<VariantType>();
-        llvm::StructType *variant_ty = IR::add_and_or_get_type(ctx.parent->getParent(), variant.variant_type, false);
+        const VariantType *const variant_type = variant.variant_type->as<VariantType>();
+        llvm::StructType *const variant_ty = IR::add_and_or_get_type(ctx.parent->getParent(), variant.variant_type, false);
         const auto tag_index = variant_type->get_idx_of_tag(variant.variation_tag);
         if (!tag_index.has_value()) {
             THROW_BASIC_ERR(ERR_GENERATING);
@@ -421,8 +421,8 @@ Generator::group_mapping Generator::Expression::generate_literal( //
             const std::string variant_slot_name = "flint.variant.literal." + std::to_string(reinterpret_cast<std::uintptr_t>(literal_node));
             slot = Allocation::get(builder, ctx, variant_slot_name);
         }
-        llvm::Value *tag_ptr = builder.CreateStructGEP(variant_ty, slot, 0, "tag_ptr");
-        llvm::Value *tag_idx = builder.getInt8(tag_index.value());
+        llvm::Value *const tag_ptr = builder.CreateStructGEP(variant_ty, slot, 0, "tag_ptr");
+        llvm::Value *const tag_idx = builder.getInt8(tag_index.value());
         IR::aligned_store(builder, tag_idx, tag_ptr);
         if (variant.expr.has_value()) {
             auto expr = generate_expression(builder, ctx, garbage, expr_depth + 1, variant.expr.value().get());
@@ -430,8 +430,21 @@ Generator::group_mapping Generator::Expression::generate_literal( //
                 return std::nullopt;
             }
             ASSERT(expr.value().size() == 1);
-            llvm::Value *value_ptr = builder.CreateStructGEP(variant_ty, slot, 1, "value_ptr");
-            IR::aligned_store(builder, expr.value().front(), value_ptr);
+            llvm::Value *const value_ptr = builder.CreateStructGEP(variant_ty, slot, 1, "value_ptr");
+            const std::shared_ptr<Type> &payload_type = variant.expr.value()->type;
+            llvm::Value *payload_val = expr.value().front();
+            if (payload_type->is_freeable()) {
+                llvm::Value *clone_src = payload_val;
+                if (!clone_src->getType()->isPointerTy()) {
+                    IR::aligned_store(builder, clone_src, scratchspace);
+                    clone_src = scratchspace;
+                }
+                IR::aligned_store(builder, expr.value().front(), scratchspace);
+                llvm::Value *const type_id = builder.getInt32(payload_type->get_id());
+                builder.CreateCall(Memory::memory_functions.at("clone"), {payload_val, value_ptr, type_id});
+            } else {
+                IR::aligned_store(builder, payload_val, value_ptr);
+            }
         }
         if (variant.variant_type->is_freeable()) {
             return std::vector<llvm::Value *>{slot};

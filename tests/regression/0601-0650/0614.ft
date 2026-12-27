@@ -1,0 +1,14 @@
+use Core.print
+
+variant Variant:
+	Tag1(str), Tag2(i32);
+
+def main():
+	str thing = "thing";
+	variant[i32, str] var = thing;
+	print($"var = {var!(str)}\n");
+	var = thing;
+	print($"var = {var!(str)}\n");
+
+	Variant var2 = Variant.Tag1(thing);
+	print($"var2 = {var2!(Variant.Tag1)}\n");
