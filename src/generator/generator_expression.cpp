@@ -439,9 +439,8 @@ Generator::group_mapping Generator::Expression::generate_literal( //
                     IR::aligned_store(builder, clone_src, scratchspace);
                     clone_src = scratchspace;
                 }
-                IR::aligned_store(builder, expr.value().front(), scratchspace);
                 llvm::Value *const type_id = builder.getInt32(payload_type->get_id());
-                builder.CreateCall(Memory::memory_functions.at("clone"), {payload_val, value_ptr, type_id});
+                builder.CreateCall(Memory::memory_functions.at("clone"), {clone_src, value_ptr, type_id});
             } else {
                 IR::aligned_store(builder, payload_val, value_ptr);
             }
