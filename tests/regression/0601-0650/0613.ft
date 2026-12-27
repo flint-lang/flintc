@@ -1,0 +1,157 @@
+use Core.assert
+use Core.print
+
+variant MyVar:
+	i32, f32, str;
+
+variant Tagged:
+	Int(i32), Float(f32), Text(str);
+
+data MyData:
+	i32 tag;
+	MyVar value;
+
+data Box:
+	MyVar v;
+	i32 n;
+
+def get_var(i32 x) -> MyVar:
+	MyVar r = x;
+	return r;
+
+def get_str_var() -> MyVar:
+	MyVar r = str("call");
+	return r;
+
+def get_tagged(i32 x) -> Tagged:
+	Tagged r = Tagged.Int(x);
+	return r;
+
+def get_data() -> MyData:
+	MyVar v = i32(11);
+	return MyData{3, v};
+
+def get_box() -> Box:
+	MyVar v = i32(13);
+	return Box{v, 42};
+
+def get_opt(i32 x) -> i32?:
+	return x;
+
+def inner(i32 x):
+	print($"inner = {x}\n");
+
+def main():
+	// 1. Statement switch on a call result; branch bodies make calls themselves
+	switch get_var(5):
+		i32(i):
+			print($"call stmt i32 = {i}\n");
+			inner(i);
+		f32(f): assert(false);
+		str(s): assert(false);
+
+	// 2. Expression switch on a call result
+	i32 res = switch get_var(9):
+		i32(i) -> i + 1;
+		f32(f) -> 0;
+		str(s) -> -1;
+	assert(res == 10);
+
+	// 3. Statement switch on a freeable (str payload) call result
+	switch get_str_var():
+		i32(i): assert(false);
+		f32(f): assert(false);
+		str(s):
+			print($"call stmt str = {s}\n");
+			assert(s == "call");
+
+	// 4. Statement switch on a tuple field of variant type + payload write-through
+	MyVar v = i32(3);
+	data[MyVar, i32] tup = (v, 99);
+	switch tup.$0:
+		i32(i):
+			print($"tuple stmt i32 = {i}\n");
+			i = 7;
+		f32(f): assert(false);
+		str(s): assert(false);
+	assert(tup.$0!(i32) == 7);
+
+	// 5. Expression switch on a tuple field
+	res = switch tup.$0:
+		i32(i) -> i + 1;
+		f32(f) -> 0;
+		str(s) -> -1;
+	assert(res == 8);
+
+	// 6. Statement + expression switch on a DATA field, with write-through
+	MyVar dv = i32(21);
+	MyData d = MyData{1, dv};
+	switch d.value:
+		i32(i):
+			print($"data stmt i32 = {i}\n");
+			i = 22;
+		f32(f): assert(false);
+		str(s): assert(false);
+	assert(d.value!(i32) == 22);
+
+	res = switch d.value:
+		i32(i) -> i * 2;
+		f32(f) -> 0;
+		str(s) -> -1;
+	assert(res == 44);
+
+	// 7. Switch on a field of a DATA call result
+	switch get_data().value:
+		i32(i): print($"data call stmt = {i}\n");
+		f32(f): assert(false);
+		str(s): assert(false);
+	res = switch get_data().value:
+		i32(i) -> i + 2;
+		f32(f) -> 0;
+		str(s) -> -1;
+	assert(res == 13);
+
+	// 8. Switch on a field of a DATA call result (rvalue base -> copied value root)
+	switch get_box().v:
+		i32(i): print($"box call stmt = {i}\n");
+		f32(f): assert(false);
+		str(s): assert(false);
+	res = switch get_box().v:
+		i32(i) -> i - 3;
+		f32(f) -> 0;
+		str(s) -> -1;
+	assert(res == 10);
+
+	// 9. Tagged variant from a call result, statement + expression
+	switch get_tagged(17):
+		Tagged.Int(i): print($"tagged stmt = {i}\n");
+		Tagged.Float(f): assert(false);
+		Tagged.Text(s): assert(false);
+	res = switch get_tagged(17):
+		Tagged.Int(i) -> i * 2;
+		Tagged.Float(f) -> 0;
+		Tagged.Text(s) -> -1;
+	assert(res == 34);
+
+	// 10. Nested switch with calls inside the outer branch body
+	switch get_var(4):
+		i32(i):
+			switch get_var(i + 1):
+				i32(j):
+					print($"nested = {j}\n");
+					inner(j);
+				f32(f): assert(false);
+				str(s): assert(false);
+		f32(f): assert(false);
+		str(s): assert(false);
+
+	// 12. Optional rvalue switcher (call result) - must not read from clobbered call frame
+	switch get_opt(6):
+		none: assert(false);
+		value:
+			print($"opt call stmt = {value}\n");
+			inner(value);
+	i32 ores = switch get_opt(12):
+		none -> 0;
+		value -> value + 1;
+	assert(ores == 13);

@@ -1248,6 +1248,7 @@ bool Parser::create_variant_switch_branches(    //
                     THROW_BASIC_ERR(ERR_PARSING);
                     return false;
                 }
+                is_default_present = true;
                 branch_indices.push_back(-1);
                 continue;
             }
@@ -1352,7 +1353,8 @@ bool Parser::create_variant_switch_branches(    //
             return false;
         }
     }
-    if (is_default_present ^ (branch_indices.size() != possible_types.size())) {
+    const size_t real_case_count = is_default_present ? branch_indices.size() - 1 : branch_indices.size();
+    if (is_default_present == (real_case_count == possible_types.size())) {
         // Either we have a default branch and all variant types are matched
         // Or we don't have a default branch and not all variant types are matched
         // Either way, we don't have a branch for every possible type of the variant, so that's an error
@@ -1406,19 +1408,22 @@ std::optional<std::unique_ptr<StatementNode>> Parser::create_switch_statement(Co
             break;
         }
         case Type::Variation::OPTIONAL: {
-            const bool is_mutable = !switcher.value()->is_const;
+            bool is_mutable = !switcher.value()->is_const;
+            if (switcher.value()->get_variation() == ExpressionNode::Variation::VARIABLE) {
+                const auto *var_node = switcher.value()->as<VariableNode>();
+                is_mutable = ctx.scope->variables.at(var_node->name).is_mutable;
+            }
             if (!create_optional_switch_branches(ctx, s_branches, e_branches, body, switcher.value()->type, is_statement, is_mutable)) {
                 return std::nullopt;
             }
             break;
         }
         case Type::Variation::VARIANT: {
-            if (switcher.value()->get_variation() != ExpressionNode::Variation::VARIABLE) {
-                THROW_BASIC_ERR(ERR_NOT_IMPLEMENTED_YET);
-                return std::nullopt;
+            bool is_mutable = !switcher.value()->is_const;
+            if (switcher.value()->get_variation() == ExpressionNode::Variation::VARIABLE) {
+                const auto *var_node = switcher.value()->as<VariableNode>();
+                is_mutable = ctx.scope->variables.at(var_node->name).is_mutable;
             }
-            const auto *var_node = switcher.value()->as<VariableNode>();
-            const bool is_mutable = ctx.scope->variables.at(var_node->name).is_mutable;
             if (!create_variant_switch_branches(ctx, s_branches, e_branches, body, switcher.value()->type, is_statement, is_mutable)) {
                 return std::nullopt;
             }

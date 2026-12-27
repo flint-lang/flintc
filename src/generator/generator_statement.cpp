@@ -1198,8 +1198,8 @@ bool Generator::Statement::generate_optional_switch_statement( //
 ) {
     llvm::BasicBlock *pred_block = builder.GetInsertBlock();
     llvm::StructType *const opt_struct_type = IR::add_and_or_get_type(ctx.parent->getParent(), switch_statement->switcher->type, false);
-    const std::string switcher_root_name = Allocation::materialize_switch_root( //
-        builder, ctx, switch_value, opt_struct_type, switch_statement           //
+    const std::string switch_root_name = Allocation::materialize_switch_root( //
+        builder, ctx, switch_value, opt_struct_type, switch_statement         //
     );
     const std::shared_ptr<Scope> original_scope = ctx.scope;
     std::vector<llvm::BasicBlock *> branch_blocks;
@@ -1230,7 +1230,7 @@ bool Generator::Statement::generate_optional_switch_statement( //
             const auto *match_node = branch.matches.front()->as<SwitchMatchNode>();
             if (match_node->name.has_value()) {
                 const std::string var_str = "s" + std::to_string(branch.body->parent_scope->scope_id) + "::" + match_node->name.value();
-                ctx.allocations.emplace(var_str, AllocationInfo::slot_field(switcher_root_name, opt_struct_type, 1));
+                ctx.allocations.emplace(var_str, AllocationInfo::slot_field(switch_root_name, opt_struct_type, 1));
             }
             value_block_idx = i;
         }
@@ -1248,7 +1248,7 @@ bool Generator::Statement::generate_optional_switch_statement( //
     builder.SetInsertPoint(pred_block);
 
     // Because it's a switch on an optional we can have a simple conditional branch here instead of the switch
-    llvm::Value *const var_alloca = Allocation::get(builder, ctx, switcher_root_name);
+    llvm::Value *const var_alloca = Allocation::get(builder, ctx, switch_root_name);
     // We just check for the "has_value" field and branch to our blocks depending on that field's value
     llvm::Value *const has_value_ptr = builder.CreateStructGEP(opt_struct_type, var_alloca, 0, "has_value_ptr");
     llvm::Value *const has_value_i8 = IR::aligned_load(builder, builder.getInt8Ty(), has_value_ptr, "has_value_i8");
@@ -1264,7 +1264,6 @@ bool Generator::Statement::generate_optional_switch_statement( //
     ctx.scope = original_scope;
     merge_block->insertInto(ctx.parent);
     builder.SetInsertPoint(merge_block);
-    ctx.allocations.erase(switcher_root_name);
     return true;
 }
 
@@ -1292,15 +1291,16 @@ bool Generator::Statement::generate_variant_switch_statement( //
     } else {
         variant_struct_type = IR::add_and_or_get_type(ctx.parent->getParent(), switch_statement->switcher->type, false);
     }
-    const std::string switcher_root_name = Allocation::materialize_switch_root( //
-        builder, ctx, switch_value, variant_struct_type, switch_statement       //
+    const std::string switch_root_name = Allocation::materialize_switch_root( //
+        builder, ctx, switch_value, variant_struct_type, switch_statement     //
     );
-    switch_value = IR::aligned_load(builder, variant_struct_type, Allocation::get(builder, ctx, switcher_root_name), "loaded_rhs");
+    switch_value = IR::aligned_load(builder, variant_struct_type, Allocation::get(builder, ctx, switch_root_name), "loaded_rhs");
 
     for (size_t i = 0; i < switch_statement->branches.size(); i++) {
         const auto &branch = switch_statement->branches[i];
-        // Check if it's the default branch, if it is this is the last branch to generate
-        if (branch.matches.front()->get_variation() == ExpressionNode::Variation::SWITCH_DEFAULT) {
+        // Check if it's the default branch
+        const bool is_default = branch.matches.front()->get_variation() == ExpressionNode::Variation::SWITCH_DEFAULT;
+        if (is_default) {
             if (default_block != nullptr) {
                 // Two default blocks have been defined, only one is allowed
                 THROW_BASIC_ERR(ERR_GENERATING);
@@ -1308,22 +1308,23 @@ bool Generator::Statement::generate_variant_switch_statement( //
             }
             branch_blocks.push_back(llvm::BasicBlock::Create(context, "default", ctx.parent));
             default_block = branch_blocks[i];
-            break;
         } else {
             branch_blocks.push_back(llvm::BasicBlock::Create(context, "branch_" + std::to_string(i), ctx.parent));
         }
         builder.SetInsertPoint(branch_blocks[i]);
 
-        const auto *match_node = branch.matches.front()->as<SwitchMatchNode>();
-        if (match_node->name.has_value()) {
-            const std::string var_str = "s" + std::to_string(branch.body->parent_scope->scope_id) + "::" + match_node->name.value();
-            if (variant_type->is_err_variant) {
-                if (match_node->type->to_string() == "anyerror") {
-                    default_block = branch_blocks[i];
+        if (!is_default) {
+            const auto *match_node = branch.matches.front()->as<SwitchMatchNode>();
+            if (match_node->name.has_value()) {
+                const std::string var_str = "s" + std::to_string(branch.body->parent_scope->scope_id) + "::" + match_node->name.value();
+                if (variant_type->is_err_variant) {
+                    if (match_node->type->to_string() == "anyerror") {
+                        default_block = branch_blocks[i];
+                    }
+                    ctx.allocations.emplace(var_str, AllocationInfo::slot_alias(switch_root_name));
+                } else {
+                    ctx.allocations.emplace(var_str, AllocationInfo::slot_field(switch_root_name, variant_struct_type, 1));
                 }
-                ctx.allocations.emplace(var_str, AllocationInfo::slot_alias(switcher_root_name));
-            } else {
-                ctx.allocations.emplace(var_str, AllocationInfo::slot_field(switcher_root_name, variant_struct_type, 1));
             }
         }
 
@@ -1372,7 +1373,6 @@ bool Generator::Statement::generate_variant_switch_statement( //
     ctx.scope = original_scope;
     merge_block->insertInto(ctx.parent);
     builder.SetInsertPoint(merge_block);
-    ctx.allocations.erase(switcher_root_name);
     return true;
 }
 
@@ -1382,7 +1382,9 @@ bool Generator::Statement::generate_switch_statement( //
     const SwitchStatement *switch_statement           //
 ) {
     const auto switcher_type_variation = switch_statement->switcher->type->get_variation();
-    const bool is_reference = switcher_type_variation == Type::Variation::OPTIONAL || switcher_type_variation == Type::Variation::VARIANT;
+    const bool is_reference = (switcher_type_variation == Type::Variation::OPTIONAL       //
+                                  || switcher_type_variation == Type::Variation::VARIANT) //
+        && Expression::is_switcher_lvalue(switch_statement->switcher.get());
 
     // Generate the switch expression
     Expression::garbage_type garbage;
@@ -1573,10 +1575,9 @@ bool Generator::Statement::generate_catch_statement(llvm::IRBuilder<> &builder, 
     err_val->setMetadata("comment",
         llvm::MDNode::get(context,
             llvm::MDString::get(context, "Load err val of call '" + fn_name + "::" + std::to_string(call_node->call_id) + "'")));
-    std::string err_alloca_name;
     if (catch_node->var_name.has_value()) {
         // Add the error variable to the list of allocations (temporarily)
-        err_alloca_name = "s" + std::to_string(catch_node->scope->scope_id) + "::" + catch_node->var_name.value();
+        const std::string err_alloca_name = "s" + std::to_string(catch_node->scope->scope_id) + "::" + catch_node->var_name.value();
         ctx.allocations.insert({err_alloca_name, AllocationInfo::plain_value(err_ptr)});
 
         // Emit debug info for the catch variable if in debug mode
@@ -1608,20 +1609,22 @@ bool Generator::Statement::generate_catch_statement(llvm::IRBuilder<> &builder, 
             THROW_BASIC_ERR(ERR_GENERATING);
             return false;
         }
+        // Remove the error variable from the list of allocations
+        ctx.allocations.erase(err_alloca_name);
     } else {
         // Generate the implicit switch on the error value
         ASSERT(catch_node->scope->body.size() == 1);
         const auto *switch_statement = catch_node->scope->body.front()->as<SwitchStatement>();
-        // Add the error variable to the list of allocations (temporarily)
-        err_alloca_name = "s" + std::to_string(catch_node->scope->scope_id) + "::flint.value_err";
+        // The parser registers a synthetic `flint.value_err` scope variable for implicit catches, end-of-scope unwinding resolves scope
+        // variables by name, so this allocation must exist while the switch body is generated
+        const std::string err_alloca_name = "s" + std::to_string(catch_node->scope->scope_id) + "::flint.value_err";
         ctx.allocations.insert({err_alloca_name, AllocationInfo::plain_value(err_ptr)});
         if (!generate_variant_switch_statement(builder, ctx, switch_statement, err_ptr)) {
             THROW_BASIC_ERR(ERR_GENERATING);
             return false;
         }
+        ctx.allocations.erase(err_alloca_name);
     }
-    // Remove the error variable from the list of allocations
-    ctx.allocations.erase(ctx.allocations.find(err_alloca_name));
 
     // Add branch to the merge block from the catch block if it does not contain a terminator (return or throw)
     // If the catch block has its own blocks, we actually dont need to check the catch block but the second last block in the function

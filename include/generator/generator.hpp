@@ -2124,6 +2124,10 @@ class Generator {
         /// that need to be cleaned up
         using garbage_type = std::unordered_map<unsigned int, std::vector<std::pair<std::shared_ptr<Type>, llvm::Value *const>>>;
 
+        /// @function `is_switcher_lvalue`
+        /// @brief Checks whether a switcher expression denotes stable addressable storage whose slot can be aliased by branch bindings
+        static bool is_switcher_lvalue(const ExpressionNode *expression_node);
+
         /// @function `generate_expression`
         /// @brief Generates an expression from the given ExpressionNode
         ///
