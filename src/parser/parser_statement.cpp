@@ -88,7 +88,7 @@ std::optional<std::unique_ptr<StatementNode>> Parser::create_call_statement( //
                 return std::nullopt;
             }
             std::unique_ptr<StatementNode> discard = std::make_unique<ComptimeDiscardStatement>( //
-                file_hash, ctx.tokens, std::move(simple_call_node), ctx.env.result              //
+                file_hash, ctx.tokens, std::move(simple_call_node), ctx.env.result               //
             );
             ctx.env.result = std::nullopt;
             return discard;
@@ -1406,12 +1406,7 @@ std::optional<std::unique_ptr<StatementNode>> Parser::create_switch_statement(Co
             break;
         }
         case Type::Variation::OPTIONAL: {
-            if (switcher.value()->get_variation() != ExpressionNode::Variation::VARIABLE) {
-                THROW_BASIC_ERR(ERR_NOT_IMPLEMENTED_YET);
-                return std::nullopt;
-            }
-            const auto *var_node = switcher.value()->as<VariableNode>();
-            const bool is_mutable = ctx.scope->variables.at(var_node->name).is_mutable;
+            const bool is_mutable = !switcher.value()->is_const;
             if (!create_optional_switch_branches(ctx, s_branches, e_branches, body, switcher.value()->type, is_statement, is_mutable)) {
                 return std::nullopt;
             }

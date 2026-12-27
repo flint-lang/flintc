@@ -34,6 +34,6 @@ class ThrowNode : public StatementNode {
     ThrowNode &operator=(ThrowNode &&) = default;
 
     /// @var `throw_value`
-    /// @brief The error value to throw (Numbers for now, something different down the line)
+    /// @brief The error value to throw
     std::unique_ptr<ExpressionNode> throw_value;
 };

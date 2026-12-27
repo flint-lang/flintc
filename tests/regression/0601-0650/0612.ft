@@ -1,0 +1,27 @@
+use Core.assert
+use Core.print
+
+def main():
+	data[i32?, str] tup = (i32(3), "hello");
+
+	switch (tup.$0):
+		none: assert(false);
+		value:
+			print($"optional statement value = {value}\n");
+			value = 7;
+	assert(tup.$0! == 7);
+
+	i32 res = switch tup.$0:
+		none -> 0;
+		value -> value + 1;
+	assert(res == 8);
+
+	tup = (none, "world");
+	switch (tup.$0):
+		none: print("optional statement none\n");
+		value: assert(false);
+
+	res = switch tup.$0:
+		none -> 0;
+		value -> value + 1;
+	assert(res == 0);

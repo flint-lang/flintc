@@ -50,8 +50,7 @@ test "9_inline_defined.ft":
 	str file = "9_inline_defined.ft";
 	test_file_ok($"{path}/{file}", "i = -55\nf = 3.14\ns = Hello There\n");
 
-#test_should_fail
-test "[f]10_inline_in_data.ft":
+test "10_inline_in_data.ft":
 	str path = "wiki/intermediates_guide/variants";
 	str file = "10_inline_in_data.ft";
 	test_file_ok($"{path}/{file}", "flags = 00000000\ni = -10\n");

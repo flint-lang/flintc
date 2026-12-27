@@ -1193,10 +1193,14 @@ bool Generator::Statement::generate_enh_for_loop(llvm::IRBuilder<> &builder, Gen
 bool Generator::Statement::generate_optional_switch_statement( //
     llvm::IRBuilder<> &builder,                                //
     GenerationContext &ctx,                                    //
-    const SwitchStatement *switch_statement                    //
-    // llvm::Value *switch_value                                  //
+    const SwitchStatement *switch_statement,                   //
+    llvm::Value *switch_value                                  //
 ) {
     llvm::BasicBlock *pred_block = builder.GetInsertBlock();
+    llvm::StructType *const opt_struct_type = IR::add_and_or_get_type(ctx.parent->getParent(), switch_statement->switcher->type, false);
+    const std::string switcher_root_name = Allocation::materialize_switch_root( //
+        builder, ctx, switch_value, opt_struct_type, switch_statement           //
+    );
     const std::shared_ptr<Scope> original_scope = ctx.scope;
     std::vector<llvm::BasicBlock *> branch_blocks;
     branch_blocks.reserve(switch_statement->branches.size());
@@ -1224,19 +1228,9 @@ bool Generator::Statement::generate_optional_switch_statement( //
         builder.SetInsertPoint(branch_blocks[i]);
         if (branch.matches.front()->get_variation() == ExpressionNode::Variation::SWITCH_MATCH) {
             const auto *match_node = branch.matches.front()->as<SwitchMatchNode>();
-            if (switch_statement->switcher->get_variation() != ExpressionNode::Variation::VARIABLE) {
-                // Switching on non-variables is not supported yet
-                THROW_BASIC_ERR(ERR_NOT_IMPLEMENTED_YET);
-                return false;
-            }
-            const auto *switcher_var_node = switch_statement->switcher->as<VariableNode>();
-            const unsigned int switcher_scope_id = ctx.scope->variables.at(switcher_var_node->name).scope_id;
-            const std::string switcher_var_str = "s" + std::to_string(switcher_scope_id) + "::" + switcher_var_node->name;
-            llvm::StructType *opt_struct_type = IR::add_and_or_get_type(ctx.parent->getParent(), switch_statement->switcher->type, false);
-
             if (match_node->name.has_value()) {
                 const std::string var_str = "s" + std::to_string(branch.body->parent_scope->scope_id) + "::" + match_node->name.value();
-                ctx.allocations.emplace(var_str, AllocationInfo::slot_field(switcher_var_str, opt_struct_type, 1));
+                ctx.allocations.emplace(var_str, AllocationInfo::slot_field(switcher_root_name, opt_struct_type, 1));
             }
             value_block_idx = i;
         }
@@ -1254,16 +1248,7 @@ bool Generator::Statement::generate_optional_switch_statement( //
     builder.SetInsertPoint(pred_block);
 
     // Because it's a switch on an optional we can have a simple conditional branch here instead of the switch
-    if (switch_statement->switcher->get_variation() != ExpressionNode::Variation::VARIABLE) {
-        // Switching on non-variables is not supported yet
-        THROW_BASIC_ERR(ERR_NOT_IMPLEMENTED_YET);
-        return false;
-    }
-    const auto *switcher_var_node = switch_statement->switcher->as<VariableNode>();
-    const unsigned int switcher_scope_id = ctx.scope->variables.at(switcher_var_node->name).scope_id;
-    const std::string switcher_var_str = "s" + std::to_string(switcher_scope_id) + "::" + switcher_var_node->name;
-    llvm::StructType *opt_struct_type = IR::add_and_or_get_type(ctx.parent->getParent(), switch_statement->switcher->type, false);
-    llvm::Value *var_alloca = Allocation::get(builder, ctx, switcher_var_str);
+    llvm::Value *const var_alloca = Allocation::get(builder, ctx, switcher_root_name);
     // We just check for the "has_value" field and branch to our blocks depending on that field's value
     llvm::Value *const has_value_ptr = builder.CreateStructGEP(opt_struct_type, var_alloca, 0, "has_value_ptr");
     llvm::Value *const has_value_i8 = IR::aligned_load(builder, builder.getInt8Ty(), has_value_ptr, "has_value_i8");
@@ -1279,6 +1264,7 @@ bool Generator::Statement::generate_optional_switch_statement( //
     ctx.scope = original_scope;
     merge_block->insertInto(ctx.parent);
     builder.SetInsertPoint(merge_block);
+    ctx.allocations.erase(switcher_root_name);
     return true;
 }
 
@@ -1298,15 +1284,7 @@ bool Generator::Statement::generate_variant_switch_statement( //
     last_merge_blocks.emplace_back(merge_block);
     last_break_scopes.emplace_back(original_scope);
 
-    if (switch_statement->switcher->get_variation() != ExpressionNode::Variation::VARIABLE) {
-        // Switching on non-variables is not supported yet
-        THROW_BASIC_ERR(ERR_NOT_IMPLEMENTED_YET);
-        return false;
-    }
-    const auto *switcher_var_node = switch_statement->switcher->as<VariableNode>();
-    const unsigned int switcher_scope_id = ctx.scope->variables.at(switcher_var_node->name).scope_id;
-    const std::string switcher_var_str = "s" + std::to_string(switcher_scope_id) + "::" + switcher_var_node->name;
-    // The switcher variable must be a variant type
+    // The switcher must be a variant type
     const auto *variant_type = switch_statement->switcher->type->as<VariantType>();
     llvm::StructType *variant_struct_type;
     if (variant_type->is_err_variant) {
@@ -1314,9 +1292,10 @@ bool Generator::Statement::generate_variant_switch_statement( //
     } else {
         variant_struct_type = IR::add_and_or_get_type(ctx.parent->getParent(), switch_statement->switcher->type, false);
     }
-    if (switch_value->getType()->isPointerTy()) {
-        switch_value = IR::aligned_load(builder, variant_struct_type, switch_value, "loaded_rhs");
-    }
+    const std::string switcher_root_name = Allocation::materialize_switch_root( //
+        builder, ctx, switch_value, variant_struct_type, switch_statement       //
+    );
+    switch_value = IR::aligned_load(builder, variant_struct_type, Allocation::get(builder, ctx, switcher_root_name), "loaded_rhs");
 
     for (size_t i = 0; i < switch_statement->branches.size(); i++) {
         const auto &branch = switch_statement->branches[i];
@@ -1342,9 +1321,9 @@ bool Generator::Statement::generate_variant_switch_statement( //
                 if (match_node->type->to_string() == "anyerror") {
                     default_block = branch_blocks[i];
                 }
-                ctx.allocations.emplace(var_str, AllocationInfo::slot_alias(switcher_var_str));
+                ctx.allocations.emplace(var_str, AllocationInfo::slot_alias(switcher_root_name));
             } else {
-                ctx.allocations.emplace(var_str, AllocationInfo::slot_field(switcher_var_str, variant_struct_type, 1));
+                ctx.allocations.emplace(var_str, AllocationInfo::slot_field(switcher_root_name, variant_struct_type, 1));
             }
         }
 
@@ -1393,6 +1372,7 @@ bool Generator::Statement::generate_variant_switch_statement( //
     ctx.scope = original_scope;
     merge_block->insertInto(ctx.parent);
     builder.SetInsertPoint(merge_block);
+    ctx.allocations.erase(switcher_root_name);
     return true;
 }
 
@@ -1402,15 +1382,15 @@ bool Generator::Statement::generate_switch_statement( //
     const SwitchStatement *switch_statement           //
 ) {
     const auto switcher_type_variation = switch_statement->switcher->type->get_variation();
-    if (switcher_type_variation == Type::Variation::OPTIONAL) {
-        // Switching on optionals requires that the optional value we switch-on is a variable so we do not need to do the expr generation
-        // for optionals
-        return generate_optional_switch_statement(builder, ctx, switch_statement);
-    }
+    const bool is_reference = switcher_type_variation == Type::Variation::OPTIONAL || switcher_type_variation == Type::Variation::VARIANT;
 
     // Generate the switch expression
     Expression::garbage_type garbage;
-    group_mapping expr_result = Expression::generate_expression(builder, ctx, garbage, 0, switch_statement->switcher.get());
+    group_mapping expr_result = Expression::generate_expression(builder, ctx, garbage, 0, switch_statement->switcher.get(), is_reference);
+    if (!expr_result.has_value() || expr_result.value().empty()) {
+        THROW_BASIC_ERR(ERR_GENERATING);
+        return false;
+    }
     llvm::Value *switch_value = expr_result.value().front();
     if (!clear_garbage(builder, garbage)) {
         THROW_BASIC_ERR(ERR_GENERATING);
@@ -1418,6 +1398,9 @@ bool Generator::Statement::generate_switch_statement( //
     }
 
     // Generate the switch branches specially if we switch on various types
+    if (switcher_type_variation == Type::Variation::OPTIONAL) {
+        return generate_optional_switch_statement(builder, ctx, switch_statement, switch_value);
+    }
     if (switcher_type_variation == Type::Variation::VARIANT) {
         return generate_variant_switch_statement(builder, ctx, switch_statement, switch_value);
     }

@@ -1369,6 +1369,27 @@ class Generator {
         /// @return `llvm::Value *` The address of the slot of the allocation
         [[nodiscard]] static llvm::Value *get(llvm::IRBuilder<> &builder, const GenerationContext &ctx, const std::string &name);
 
+        /// @function `materialize_switch_root`
+        /// @brief Registers the switcher value as an addressable root allocation for the switch branches
+        ///
+        /// If `switch_value` is already a pointer it is registered directly, otherwise an entry-block alloca is created and the value is
+        /// stored into it at the current insert point. The returned key must be erased from `ctx.allocations` after the switch is
+        /// generated.
+        ///
+        /// @param `builder` The LLVM IRBuilder
+        /// @param `ctx` The context of the generation, holding the allocations of the function frame
+        /// @param `switch_value` The generated value or pointer of the switcher expression
+        /// @param `struct_type` The struct type of the optional or variant switcher
+        /// @param `switch_node` The AST node of the switch, used to derive a unique allocation name
+        /// @return `std::string` The allocation name of the root
+        [[nodiscard]] static std::string materialize_switch_root( //
+            llvm::IRBuilder<> &builder,                           //
+            GenerationContext &ctx,                               //
+            llvm::Value *switch_value,                            //
+            llvm::StructType *struct_type,                        //
+            const ASTNode *switch_node                            //
+        );
+
         /// @function `generate_function_allocations`
         /// @brief Generates all allocations of the given function recursively. Adds all "allocation" descriptions to the allocations map
         ///
@@ -1904,8 +1925,8 @@ class Generator {
         [[nodiscard]] static bool generate_optional_switch_statement( //
             llvm::IRBuilder<> &builder,                               //
             GenerationContext &ctx,                                   //
-            const SwitchStatement *switch_statement                   //
-            // llvm::Value *switch_value                                 //
+            const SwitchStatement *switch_statement,                  //
+            llvm::Value *switch_value                                 //
         );
 
         /// @function `generate_switch_statement`

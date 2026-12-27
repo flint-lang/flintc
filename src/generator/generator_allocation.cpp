@@ -85,6 +85,27 @@ llvm::Value *Generator::Allocation::get(llvm::IRBuilder<> &builder, const Genera
     return builder.CreateStructGEP(alloc.container, base, alloc.index, name);
 }
 
+std::string Generator::Allocation::materialize_switch_root( //
+    llvm::IRBuilder<> &builder,                             //
+    GenerationContext &ctx,                                 //
+    llvm::Value *switch_value,                              //
+    llvm::StructType *struct_type,                          //
+    const ASTNode *switch_node                              //
+) {
+    const std::string root_name = "flint.switch." + std::to_string(reinterpret_cast<uintptr_t>(switch_node));
+    llvm::Value *root_ptr = switch_value;
+    if (!switch_value->getType()->isPointerTy()) {
+        ASSERT(switch_value->getType() == struct_type);
+        llvm::IRBuilder<> entry_builder(&ctx.parent->getEntryBlock(), ctx.parent->getEntryBlock().begin());
+        llvm::AllocaInst *const slot = entry_builder.CreateAlloca(struct_type, nullptr, root_name);
+        slot->setAlignment(llvm::Align(calculate_type_alignment(struct_type)));
+        IR::aligned_store(builder, switch_value, slot);
+        root_ptr = slot;
+    }
+    ctx.allocations.emplace(root_name, AllocationInfo::plain_value(root_ptr, struct_type));
+    return root_name;
+}
+
 std::optional<llvm::StructType *> Generator::Allocation::generate_function_allocations( //
     llvm::IRBuilder<> &builder,                                                         //
     llvm::Function *parent,                                                             //

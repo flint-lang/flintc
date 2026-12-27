@@ -3372,22 +3372,13 @@ Generator::group_mapping Generator::Expression::generate_optional_switch_express
     const SwitchExpression *switch_expression,                                       //
     llvm::Value *switch_value                                                        //
 ) {
-    if (switch_expression->switcher->get_variation() != ExpressionNode::Variation::VARIABLE) {
-        // Switching on non-variables is not supported yet
-        THROW_BASIC_ERR(ERR_NOT_IMPLEMENTED_YET);
-        return std::nullopt;
-    }
-    const auto *switcher_var_node = switch_expression->switcher->as<VariableNode>();
-    const unsigned int switcher_scope_id = ctx.scope->variables.at(switcher_var_node->name).scope_id;
-    const std::string switcher_var_str = "s" + std::to_string(switcher_scope_id) + "::" + switcher_var_node->name;
-    llvm::StructType *const opt_struct_type = IR::add_and_or_get_type(ctx.parent->getParent(), switch_expression->switcher->type, false);
-    if (switch_value->getType()->isPointerTy()) {
-        switch_value = IR::aligned_load(builder, opt_struct_type, switch_value, "loaded_rhs");
-    }
-    llvm::Value *const var_alloca = Allocation::get(builder, ctx, switcher_var_str);
-
     // Get the current block
     llvm::BasicBlock *const pred_block = builder.GetInsertBlock();
+    llvm::StructType *const opt_struct_type = IR::add_and_or_get_type(ctx.parent->getParent(), switch_expression->switcher->type, false);
+    const std::string switcher_root_name = Allocation::materialize_switch_root( //
+        builder, ctx, switch_value, opt_struct_type, switch_expression          //
+    );
+    llvm::Value *const var_alloca = Allocation::get(builder, ctx, switcher_root_name);
 
     // Create the basic blocks for each branch
     std::vector<llvm::BasicBlock *> branch_blocks;
@@ -3423,7 +3414,7 @@ Generator::group_mapping Generator::Expression::generate_optional_switch_express
         if (branch.matches.front()->get_variation() == ExpressionNode::Variation::SWITCH_MATCH) {
             const auto *match_node = branch.matches.front()->as<SwitchMatchNode>();
             const std::string var_str = "s" + std::to_string(branch.scope->scope_id) + "::" + match_node->name.value();
-            ctx.allocations.emplace(var_str, AllocationInfo::slot_field(switcher_var_str, opt_struct_type, 1));
+            ctx.allocations.emplace(var_str, AllocationInfo::slot_field(switcher_root_name, opt_struct_type, 1));
             value_block_idx = i;
         }
         ctx.scope = branch.scope;
@@ -3468,6 +3459,7 @@ Generator::group_mapping Generator::Expression::generate_optional_switch_express
     for (const auto &[value, block] : phi_values) {
         phi->addIncoming(value, block);
     }
+    ctx.allocations.erase(switcher_root_name);
     return std::vector<llvm::Value *>{phi};
 }
 
@@ -3493,21 +3485,17 @@ Generator::group_mapping Generator::Expression::generate_variant_switch_expressi
     std::vector<std::pair<llvm::Value *, llvm::BasicBlock *>> phi_values;
     phi_values.reserve(switch_expression->branches.size());
 
-    if (switch_expression->switcher->get_variation() != ExpressionNode::Variation::VARIABLE) {
-        // Switching on non-variables is not supported yet
-        THROW_BASIC_ERR(ERR_NOT_IMPLEMENTED_YET);
-        return std::nullopt;
-    }
-    const auto *const switcher_var_node = switch_expression->switcher->as<VariableNode>();
-    const unsigned int switcher_scope_id = ctx.scope->variables.at(switcher_var_node->name).scope_id;
-    const std::string switcher_var_str = "s" + std::to_string(switcher_scope_id) + "::" + switcher_var_node->name;
-    llvm::StructType *const variant_struct_type = IR::add_and_or_get_type( //
-        ctx.parent->getParent(), switch_expression->switcher->type, false  //
+    const auto *variant_type = switch_expression->switcher->type->as<VariantType>();
+    llvm::StructType *const variant_struct_type = variant_type->is_err_variant
+        ? type_map.at("type.flint.err")
+        : IR::add_and_or_get_type(ctx.parent->getParent(), switch_expression->switcher->type, false);
+    const std::string switcher_root_name = Allocation::materialize_switch_root( //
+        builder, ctx, switch_value, variant_struct_type, switch_expression      //
     );
-    if (switch_value->getType()->isPointerTy()) {
-        switch_value = IR::aligned_load(builder, variant_struct_type, switch_value, "loaded_rhs");
-    }
-    switch_value = builder.CreateExtractValue(switch_value, {0}, "variant_flag");
+    llvm::Value *const loaded_rhs = IR::aligned_load(                                                 //
+        builder, variant_struct_type, Allocation::get(builder, ctx, switcher_root_name), "loaded_rhs" //
+    );
+    switch_value = builder.CreateExtractValue(loaded_rhs, {0}, "variant_flag");
 
     // First pass: create all branch blocks and detect default case
     for (size_t i = 0; i < switch_expression->branches.size(); i++) {
@@ -3533,7 +3521,7 @@ Generator::group_mapping Generator::Expression::generate_variant_switch_expressi
         if (match_node->name.has_value()) {
             // Add a reference to the 'value' of the variant to the block the switch expression takes place in
             const std::string var_str = "s" + std::to_string(branch.scope->scope_id) + "::" + match_node->name.value();
-            ctx.allocations.emplace(var_str, AllocationInfo::slot_field(switcher_var_str, variant_struct_type, 1));
+            ctx.allocations.emplace(var_str, AllocationInfo::slot_field(switcher_root_name, variant_struct_type, 1));
         }
         ctx.scope = branch.scope;
 
@@ -3600,6 +3588,7 @@ Generator::group_mapping Generator::Expression::generate_variant_switch_expressi
     for (const auto &[value, block] : phi_values) {
         phi->addIncoming(value, block);
     }
+    ctx.allocations.erase(switcher_root_name);
     return std::vector<llvm::Value *>{phi};
 }
 
@@ -3611,14 +3600,17 @@ Generator::group_mapping Generator::Expression::generate_switch_expression( //
     const SwitchExpression *switch_expression                               //
 ) {
     // Generate the switch value (the value being switched on)
-    group_mapping switch_value_mapping = generate_expression(builder, ctx, garbage, expr_depth + 1, switch_expression->switcher.get());
+    const auto switcher_type_variation = switch_expression->switcher->type->get_variation();
+    const bool is_reference = switcher_type_variation == Type::Variation::OPTIONAL || switcher_type_variation == Type::Variation::VARIANT;
+    group_mapping switch_value_mapping =
+        generate_expression(builder, ctx, garbage, expr_depth + 1, switch_expression->switcher.get(), is_reference);
     if (!switch_value_mapping.has_value() || switch_value_mapping.value().empty()) {
         THROW_BASIC_ERR(ERR_GENERATING);
         return std::nullopt;
     }
     llvm::Value *switch_value = switch_value_mapping.value().front();
 
-    switch (switch_expression->switcher->type->get_variation()) {
+    switch (switcher_type_variation) {
         case Type::Variation::OPTIONAL:
             return generate_optional_switch_expression(builder, ctx, garbage, expr_depth, switch_expression, switch_value);
         case Type::Variation::VARIANT:
