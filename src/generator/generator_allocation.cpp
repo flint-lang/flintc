@@ -874,6 +874,20 @@ bool Generator::Allocation::generate_expression_allocations(              //
                     return false;
                 }
             }
+            if (node->type->get_variation() == Type::Variation::TUPLE && node->type->is_freeable()) {
+                const std::string slot_name = "flint.tuple.init." + std::to_string(reinterpret_cast<std::uintptr_t>(node));
+                bool already_present = false;
+                for (const auto &[name, type] : struct_types) {
+                    if (name == slot_name) {
+                        already_present = true;
+                        break;
+                    }
+                }
+                if (!already_present) {
+                    llvm::Type *const tuple_ty = IR::get_type(parent->getParent(), node->type).type;
+                    struct_types.emplace_back(slot_name, tuple_ty);
+                }
+            }
             break;
         }
         case ExpressionNode::Variation::INLINE_ARRAY_INITIALIZER: {

@@ -3340,7 +3340,47 @@ Generator::group_mapping Generator::Expression::generate_initializer( //
                 ASSERT(field.name.size() > 1 && field.name[0] == '$');
                 const size_t index = std::stoul(field.name.substr(1));
                 ASSERT(index < tuple_type->types.size());
-                result = builder.CreateInsertValue(result, field_value.value().front(), {static_cast<unsigned int>(index)}, "tuple_insert");
+
+                llvm::Value *insert_val = field_value.value().front();
+                const std::shared_ptr<Type> &elem_type = tuple_type->types.at(index);
+
+                const bool is_initializer = field.value->get_variation() == ExpressionNode::Variation::INITIALIZER;
+                const bool is_array_initializer = field.value->get_variation() == ExpressionNode::Variation::ARRAY_INITIALIZER;
+                const bool is_call = field.value->get_variation() == ExpressionNode::Variation::CALL ||
+                    field.value->get_variation() == ExpressionNode::Variation::CALLABLE_CALL ||
+                    field.value->get_variation() == ExpressionNode::Variation::INSTANCE_CALL;
+                const bool is_string_interpolation = field.value->get_variation() == ExpressionNode::Variation::STRING_INTERPOLATION;
+                bool is_slice = false;
+                if (field.value->get_variation() == ExpressionNode::Variation::ARRAY_ACCESS) {
+                    const auto *arg_arr_access = field.value->as<ArrayAccessNode>();
+                    for (const auto &idx_expr : arg_arr_access->indexing_expressions) {
+                        if (idx_expr->get_variation() == ExpressionNode::Variation::RANGE_EXPRESSION) {
+                            is_slice = true;
+                            break;
+                        }
+                    }
+                }
+                const bool is_owned_temp = is_initializer || is_array_initializer || is_call || is_string_interpolation || is_slice;
+
+                if (elem_type->is_freeable() && !is_owned_temp) {
+                    llvm::Value *src = insert_val;
+                    if (!src->getType()->isPointerTy()) {
+                        IR::aligned_store(builder, src, scratchspace);
+                        src = scratchspace;
+                    }
+                    const std::string tuple_slot_name = "flint.tuple.init." + std::to_string(reinterpret_cast<std::uintptr_t>(initializer));
+                    llvm::Value *tuple_slot = Allocation::get(builder, ctx, tuple_slot_name);
+                    IR::aligned_store(builder, result, tuple_slot);
+                    llvm::Value *field_ptr = builder.CreateStructGEP(                             //
+                        tup_type, tuple_slot, static_cast<unsigned int>(index), "tuple_field_ptr" //
+                    );
+                    llvm::Function *const clone_fn = Memory::memory_functions.at("clone");
+                    builder.CreateCall(clone_fn, {src, field_ptr, builder.getInt32(elem_type->get_id())});
+                    result = IR::aligned_load(builder, tup_type, tuple_slot, "tuple_cloned");
+                    continue;
+                }
+
+                result = builder.CreateInsertValue(result, insert_val, {static_cast<unsigned int>(index)}, "tuple_insert");
             }
             return std::vector<llvm::Value *>{result};
         }
