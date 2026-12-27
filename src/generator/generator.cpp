@@ -8,6 +8,7 @@
 #include "parser/ast/definitions/function_node.hpp"
 #include "parser/parser.hpp"
 #include "parser/type/error_set_type.hpp"
+#include "parser/type/func_type.hpp"
 #include "profiler.hpp"
 #include "resolver/resolver.hpp"
 
@@ -345,6 +346,21 @@ std::optional<std::unique_ptr<llvm::Module>> Generator::generate_program_ir( //
     for (const auto &type : nonfreeable_types) {
         llvm::Type *const type_ptr = IR::get_type(module.get(), type).type;
         const size_t type_size = Allocation::get_type_size(module.get(), type_ptr);
+        if (type_size > max_size) {
+            max_size = type_size;
+        }
+    }
+    std::vector<std::shared_ptr<Type>> freeable_types = Parser::get_all_freeable_types();
+    for (const auto &type : freeable_types) {
+        if (type->get_variation() == Type::Variation::FUNC && type->as<FuncType>()->func_node->required_data.empty()) {
+            // Pure func components have no runtime representation, `IR::get_type` would fail on them
+            continue;
+        }
+        const auto &type_info = IR::get_type(module.get(), type);
+        if (type_info.is_complex) {
+            continue;
+        }
+        const size_t type_size = Allocation::get_type_size(module.get(), type_info.type);
         if (type_size > max_size) {
             max_size = type_size;
         }

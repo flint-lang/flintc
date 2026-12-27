@@ -2015,8 +2015,15 @@ bool Generator::Statement::generate_assign_to_lvalue( //
         }
         if (!is_producer) {
             // It's not a producer and thus needs to be cloned when assigning the value
-            llvm::Function *clone_fn = Memory::memory_functions.at("clone");
-            builder.CreateCall(clone_fn, {*rhs, lhs, type_id});
+            // `flint.clone` takes a pointer to the source, but non-complex freeable types (like tuples) are materialized as raw SSA values,
+            // so we need to store them in the scratchspace first
+            llvm::Value *clone_src = *rhs;
+            if (!clone_src->getType()->isPointerTy()) {
+                IR::aligned_store(builder, clone_src, scratchspace);
+                clone_src = scratchspace;
+            }
+            llvm::Function *const clone_fn = Memory::memory_functions.at("clone");
+            builder.CreateCall(clone_fn, {clone_src, lhs, type_id});
             return true;
         }
     }

@@ -1,0 +1,10 @@
+use Core.assert
+
+def main():
+	data[i32?, str] tup = (i32(3), "hello");
+	assert(tup.$0 == 3);
+	assert(tup.$1 == "hello");
+
+	tup = (none, "world");
+	assert(tup.$0 == none);
+	assert(tup.$1 == "world");

@@ -4251,7 +4251,9 @@ Generator::group_mapping Generator::Expression::generate_data_access( //
     const bool is_reference                                           //
 ) {
     // First, generate the base expression to get the value of the data variable
-    const bool base_is_ref = is_reference && data_access->base_expr->type->get_variation() == Type::Variation::FUNC;
+    const bool base_is_ref = is_reference                                          //
+        && (data_access->base_expr->type->get_variation() == Type::Variation::FUNC //
+               || data_access->base_expr->type->get_variation() == Type::Variation::TUPLE);
     group_mapping base_expr = generate_expression(builder, ctx, garbage, expr_depth, data_access->base_expr.get(), base_is_ref);
     if (!base_expr.has_value()) {
         THROW_BASIC_ERR(ERR_GENERATING);
@@ -4345,7 +4347,12 @@ Generator::group_mapping Generator::Expression::generate_data_access( //
         }
         case Type::Variation::TUPLE: {
             std::vector<llvm::Value *> values;
-            values.emplace_back(builder.CreateExtractValue(expr_val, data_access->field_id, "tuple_field_val"));
+            if (is_reference) {
+                llvm::Type *const tuple_type = IR::get_type(ctx.parent->getParent(), data_access->base_expr->type).type;
+                values.emplace_back(builder.CreateStructGEP(tuple_type, expr_val, data_access->field_id, "tuple_field_ref"));
+            } else {
+                values.emplace_back(builder.CreateExtractValue(expr_val, data_access->field_id, "tuple_field_val"));
+            }
             return values;
         }
         case Type::Variation::VARIANT: {

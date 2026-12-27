@@ -869,31 +869,31 @@ bool Analyzer::Castability::check_castability( //
                 const std::shared_ptr<Type> &target_elem_type = target_types[i];
                 const std::shared_ptr<Type> &expr_elem_type = group_expr_type->types[i];
                 auto &elem_expr = group_expr->expressions[i];
-                if (!expr_elem_type->equals(target_elem_type)) {
-                    const CastDirection elem_cast = check_castability(target_elem_type, expr_elem_type, is_implicit);
-                    switch (elem_cast.kind) {
-                        case CastDirection::Kind::CAST_BOTH_TO_COMMON:
-                        case CastDirection::Kind::NOT_CASTABLE:
-                        case CastDirection::Kind::CAST_LHS_TO_RHS:
-                            return false;
-                        case CastDirection::Kind::CAST_BIDIRECTIONAL:
-                        case CastDirection::Kind::SAME_TYPE:
-                            new_element_types.push_back(target_elem_type);
-                            break;
-                        case CastDirection::Kind::CAST_RHS_TO_LHS: {
-                            const std::string &elem_type_str = expr_elem_type->to_string();
-                            if (!resolve_comptime_type_of_expr(parser, elem_expr, target_elem_type)) {
-                                elem_expr = std::make_unique<TypeCastNode>(                             //
-                                    parser.file_hash, elem_expr->get_pos(), target_elem_type, elem_expr //
-                                );
-                            }
-                            new_element_types.push_back(target_elem_type);
-                            any_element_changed = true;
-                            break;
-                        }
-                    }
-                } else {
+                if (expr_elem_type->equals(target_elem_type)) {
                     new_element_types.push_back(expr_elem_type);
+                    continue;
+                }
+                const CastDirection elem_cast = check_castability(target_elem_type, expr_elem_type, is_implicit);
+                switch (elem_cast.kind) {
+                    case CastDirection::Kind::CAST_BOTH_TO_COMMON:
+                    case CastDirection::Kind::NOT_CASTABLE:
+                    case CastDirection::Kind::CAST_LHS_TO_RHS:
+                        return false;
+                    case CastDirection::Kind::CAST_BIDIRECTIONAL:
+                    case CastDirection::Kind::SAME_TYPE:
+                        new_element_types.push_back(target_elem_type);
+                        break;
+                    case CastDirection::Kind::CAST_RHS_TO_LHS: {
+                        const std::string &elem_type_str = expr_elem_type->to_string();
+                        if (!resolve_comptime_type_of_expr(parser, elem_expr, target_elem_type)) {
+                            elem_expr = std::make_unique<TypeCastNode>(                             //
+                                parser.file_hash, elem_expr->get_pos(), target_elem_type, elem_expr //
+                            );
+                        }
+                        new_element_types.push_back(target_elem_type);
+                        any_element_changed = true;
+                        break;
+                    }
                 }
             }
             if (any_element_changed) {
