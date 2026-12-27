@@ -1,0 +1,15 @@
+use Core.print
+use Core.array
+
+type KvP data[str, i32]
+
+def main():
+	str[] keys = str[_]{"ABC", "DEF", "GHI", "JKL"};
+	i32[] values = i32[_]{10, 20, 30, 40};
+
+	KvP[] list = KvP[0]{};
+	for (i, key) in keys:
+		insert[KvP](list, KvP{key, values[i]}, list.len);
+
+	for (i, value) in list:
+		print($"value[{value.$0}]: {value.$1}\n");

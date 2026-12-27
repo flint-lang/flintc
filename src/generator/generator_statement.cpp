@@ -250,8 +250,13 @@ bool Generator::Statement::clear_garbage(                                       
                 std::cout << "  -- Type '" << type->to_string() << "' val addr: " << llvm_val << "\n";
             }
             ASSERT(type->is_freeable());
-            llvm::Function *free_fn = Memory::memory_functions.at("free");
-            llvm::CallInst *free_call = builder.CreateCall(free_fn, {llvm_val, builder.getInt32(type->get_id())});
+            llvm::Value *free_arg = llvm_val;
+            if (!free_arg->getType()->isPointerTy()) {
+                IR::aligned_store(builder, free_arg, scratchspace);
+                free_arg = scratchspace;
+            }
+            llvm::Function *const free_fn = Memory::memory_functions.at("free");
+            llvm::CallInst *const free_call = builder.CreateCall(free_fn, {free_arg, builder.getInt32(type->get_id())});
             free_call->setMetadata("comment",
                 llvm::MDNode::get(context,
                     llvm::MDString ::get(context, "Clear garbage of type '" + type->to_string() + "', depth " + std::to_string(key))));
