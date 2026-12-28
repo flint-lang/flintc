@@ -305,6 +305,12 @@ std::optional<FunctionNode *const> Specializer::specialize_function( //
             continue;
         }
         found_parser = true;
+        if (!parser.imports_resolved) {
+            // Imports are not resolved yet (early signature/type parsing phase). Defer body parsing to the normal open-function pass, which
+            // runs after import resolution.
+            parser.open_functions_list.emplace_back(added_fn.value());
+            return added_fn.value();
+        }
         if (!parser.collapse_types_in_lines(added_fn.value()->cpl, added_fn.value()->scope.value()->lines, added_fn.value()->tokens)) {
             return std::nullopt;
         }
@@ -833,6 +839,14 @@ bool Specializer::specialize_func(                //
             continue;
         }
         found_parser = true;
+        if (!parser.imports_resolved) {
+            // Imports are not resolved yet (early signature/type parsing phase). Defer body parsing to the normal open-function pass, which
+            // runs after import resolution.
+            for (FunctionNode *const function : node->functions) {
+                parser.open_functions_list.emplace_back(function);
+            }
+            return true;
+        }
         for (FunctionNode *const function : node->functions) {
             if (!parser.collapse_types_in_lines(function->cpl, function->scope.value()->lines, function->tokens)) {
                 return false;
@@ -978,6 +992,15 @@ bool Specializer::specialize_object(              //
             continue;
         }
         found_parser = true;
+        if (!parser.imports_resolved) {
+            // Imports are not resolved yet (early signature/type parsing phase). Defer body parsing to the normal open-object /
+            // open-function passes, which run after import resolution.
+            parser.open_object_list.emplace_back(node, definition->body_lines);
+            for (FunctionNode *const function : node->functions) {
+                parser.open_functions_list.emplace_back(function);
+            }
+            return true;
+        }
         if (!Parser::parse_open_object(parser, node, definition->body_lines)) {
             return false;
         }

@@ -423,6 +423,10 @@ class Parser {
     /// @brief The list of all open functions, which will be parsed in the second phase of the parser
     std::vector<FunctionNode *> open_functions_list{};
 
+    /// @var `imports_resolved`
+    /// @brief Whether imports have been resolved for this parser's file namespace
+    bool imports_resolved = false;
+
     /// @var `file_node_ptr`
     /// @brief The file node this parser is currently parsing
     std::unique_ptr<FileNode> file_node_ptr;

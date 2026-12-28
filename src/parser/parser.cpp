@@ -734,10 +734,11 @@ bool Parser::resolve_all_imports() {
         }
     }
 
-    for (const auto &instance : instances) {
+    for (auto &instance : instances) {
         if (!resolve_imports(instance.file_node_ptr->file_namespace.get(), false)) {
             return false;
         }
+        instance.imports_resolved = true;
     }
     return true;
 }

@@ -1,0 +1,95 @@
+use Core.array
+use Core.assert
+use Core.filesystem
+use Core.parse
+use Core.print
+
+/// @brief Helper function to quickly append a value
+def append[type T](mut T[] arr, T value):
+	insert[T](arr, value, arr.len);
+
+/// @brief Splits a string at the given character, returning an array of strings
+def split_at(str input, u8 at) -> str[]:
+	str[] result = str[0]{};
+	u64 start = 0;
+	for (i, c) in input:
+		if c == at:
+			append[str](result, input[start..i]);
+			start = i + 1;
+	append[str](result, input[start..]);
+	return result;
+
+// Since Flint does not have a string hash map yet, we need one ourselves.
+// They eventually will be added to the Standard Library though.
+error ErrMap:
+	KeyAlreadyPresent;
+
+data DStringMap[type T]:
+	str[] keys;
+	T[] values;
+
+object StringMap[type T]:
+	data: DStringMap[T] d;
+
+	def emplace(str key, T value) {ErrMap}:
+		for (i, k) in d.keys:
+			if k == key:
+				throw ErrMap.KeyAlreadyPresent($"key '{key}' already present in map");
+		append[str](d.keys, key);
+		append[T](d.values, value);
+
+	const def to_list() -> data[str, T][]:
+		data[str, T][] list = data[str, T][0]{};
+		for (i, key) in d.keys:
+			append[data[str, T]](list, data[str, T]{key, d.values[i]});
+		return list;
+
+variant PosInfo:
+	At(i64x2),
+	Offset(i64x2, str),
+	Between(str, str);
+
+def parse(str[] lines) -> StringMap[PosInfo]:
+	map := StringMap[PosInfo]{};
+	for (i, line) in lines:
+		str[] words = split_at(line, ' ');
+		assert(words[1] == "is");
+
+		if words[2] == "at":
+			str[] positions = split_at(words[3], ',');
+			assert(positions.len == 2);
+			i64x2 pos = i64x2{
+				.x = parse_i64(positions[0]),
+				.y = parse_i64(positions[1]),
+				};
+			map.emplace(words[0], PosInfo.At(pos));
+		else if words[2] == "between":
+			map.emplace(words[0], PosInfo.Between(words[3], words[5]));
+		else if words[3] == "from":
+			str[] positions = split_at(words[2], ',');
+			assert(positions.len == 2);
+			i64x2 pos = i64x2{
+				.x = parse_i64(positions[0]),
+				.y = parse_i64(positions[1]),
+				};
+			map.emplace(words[0], PosInfo.Offset(pos, words[4]));
+		else:
+			assert(false);
+	return map;
+
+def print_map(StringMap[PosInfo] map):
+	list := map.to_list();
+	for (i, elem) in list:
+		print($"{elem.$0} is ");
+		switch (elem.$1):
+			PosInfo.At(pos):
+				print($"at {pos}\n");
+			PosInfo.Offset(pair):
+				print($"{pair.$0} from {pair.$1}\n");
+			PosInfo.Between(pair):
+				print($"between {pair.$0} and {pair.$1}\n");
+
+def main():
+	lines := read_lines("input.txt");
+	map := parse(lines);
+	print_map(map);
