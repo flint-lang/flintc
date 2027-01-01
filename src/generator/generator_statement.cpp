@@ -436,15 +436,57 @@ bool Generator::Statement::generate_return_statement(llvm::IRBuilder<> &builder,
         // Then, save all values of the return_value in the return struct
         if (return_value.value().size() == 1) {
             llvm::Value *value_ptr = Allocation::get(builder, ctx, "flint.ret.0");
-            if (return_node->return_value.value()->type->is_freeable()                                              //
-                && return_node->return_value.value()->type->get_variation() != Type::Variation::DATA                //
-                && return_node->return_value.value()->get_variation() == ExpressionNode::Variation::VARIABLE        //
-                && ctx.scope->variables.at(return_node->return_value.value()->as<VariableNode>()->name).is_fn_param //
-            ) {
+            bool needs_clone = false;
+            const ExpressionNode *clone_expr = return_node->return_value.value().get();
+            while (clone_expr->get_variation() == ExpressionNode::Variation::TYPE_CAST) {
+                clone_expr = clone_expr->as<TypeCastNode>()->expr.get();
+            }
+            if (clone_expr->type->is_freeable() && clone_expr->type->get_variation() != Type::Variation::DATA) {
+                if (clone_expr->get_variation() == ExpressionNode::Variation::VARIABLE           //
+                    && ctx.scope->variables.at(clone_expr->as<VariableNode>()->name).is_fn_param //
+                ) {
+                    needs_clone = true;
+                } else if (clone_expr->get_variation() == ExpressionNode::Variation::ARRAY_ACCESS) {
+                    const auto *arr = clone_expr->as<ArrayAccessNode>();
+                    bool index_is_range = false;
+                    for (const auto &idx_expr : arr->indexing_expressions) {
+                        if (idx_expr->type->get_variation() == Type::Variation::RANGE) {
+                            index_is_range = true;
+                            break;
+                        }
+                    }
+                    std::shared_ptr<Type> base_type = arr->base_expr->type;
+                    if (base_type->get_variation() == Type::Variation::OPTIONAL) {
+                        base_type = base_type->as<OptionalType>()->base_type;
+                    }
+                    const bool is_slice = (arr->type->to_string() == "str" && base_type->to_string() == "str") //
+                        || index_is_range                                                                      //
+                        || (arr->type->get_variation() == Type::Variation::ARRAY                               //
+                               && base_type->get_variation() == Type::Variation::ARRAY                         //
+                               && !arr->type->equals(base_type->as<ArrayType>()->type));
+                    if (!is_slice) {
+                        needs_clone = true;
+                    }
+                }
+            }
+            if (needs_clone) {
                 // Clone the value from the return value directly into the value_ptr
                 llvm::Function *clone_fn = Memory::memory_functions.at("clone");
-                llvm::Value *type_id = builder.getInt32(return_node->return_value.value()->type->get_id());
-                builder.CreateCall(clone_fn, {return_value.value().front(), value_ptr, type_id});
+                llvm::Value *type_id = builder.getInt32(clone_expr->type->get_id());
+                llvm::Value *ret_val = return_value.value().front();
+                // If the alias was wrapped (e.g. into an optional) the inner payload is the alias
+                // Store the wrapped value first, then clone the inner payload directly into the return slot's inner field
+                if (clone_expr->type->get_variation() != Type::Variation::OPTIONAL && ret_val->getType()->isStructTy()) {
+                    llvm::Value *inner = builder.CreateExtractValue(ret_val, 1, "ret_inner_alias");
+                    IR::aligned_store(builder, ret_val, value_ptr);
+                    llvm::StructType *const opt_ty = IR::add_and_or_get_type(                   //
+                        ctx.parent->getParent(), return_node->return_value.value()->type, false //
+                    );
+                    llvm::Value *inner_ptr = builder.CreateStructGEP(opt_ty, value_ptr, 1, "ret_inner_ptr");
+                    builder.CreateCall(clone_fn, {inner, inner_ptr, type_id});
+                } else {
+                    builder.CreateCall(clone_fn, {return_value.value().front(), value_ptr, type_id});
+                }
             } else {
                 llvm::Value *ret_val = return_value.value().front();
                 if (return_node->return_value.value()->type->get_variation() == Type::Variation::VARIANT //

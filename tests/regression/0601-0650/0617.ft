@@ -1,0 +1,18 @@
+use Core.assert
+use Core.print
+
+def get(str[] arr, u64 i) -> str?:
+	return arr[i];
+
+def consume(str[] arr):
+	str? a = get(arr, 0);
+	str? b = get(arr, 1);
+	assert(a! == "hello");
+	assert(b! == "world");
+
+def main():
+	str[] arr = str[2]{"hello", "world"};
+	consume(arr);
+	consume(arr);
+	assert(arr[0] == "hello");
+	assert(arr[1] == "world");

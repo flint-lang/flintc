@@ -4113,8 +4113,20 @@ std::optional<llvm::Value *> Generator::Expression::generate_array_access( //
     if (base_type->get_variation() == Type::Variation::OPTIONAL) {
         base_type = base_type->as<OptionalType>()->base_type;
     }
-    const bool is_slice = result_type->get_variation() == Type::Variation::ARRAY //
-        || (result_type->to_string() == "str" && base_type->to_string() == "str");
+
+    bool index_is_range = false;
+    for (const auto &index : indexing_expressions) {
+        if (index->get_variation() == ExpressionNode::Variation::RANGE_EXPRESSION) {
+            index_is_range = true;
+            break;
+        }
+    }
+    const bool is_slice = (result_type->to_string() == "str" && base_type->to_string() == "str") //
+        || index_is_range                                                                        //
+        || (result_type->get_variation() == Type::Variation::ARRAY                               //
+               && base_type->get_variation() == Type::Variation::ARRAY                           //
+               && !result_type->equals(base_type->as<ArrayType>()->type));
+
     // First, generate the index expressions
     std::vector<std::array<llvm::Value *, 2>> index_expressions;
     for (auto &index_expression : indexing_expressions) {
@@ -4207,10 +4219,25 @@ std::optional<llvm::Value *> Generator::Expression::generate_array_access( //
         );
     }
     const IR::TypeStorageInfo &elem_type_info = IR::get_type(ctx.parent->getParent(), result_type);
-    llvm::Type *element_type = elem_type_info.is_complex ? PTR_TY : elem_type_info.type;
     if (is_slice) {
-        element_type = IR::get_type(ctx.parent->getParent(), result_type->as<ArrayType>()->type).type;
+        // Slicing operation (range / str slice / rectangular partial slice)
+        ASSERT(result_type->get_variation() == Type::Variation::ARRAY);
+        const ArrayType *array_type = result_type->as<ArrayType>();
+        llvm::Type *slice_elem_type = IR::get_type(ctx.parent->getParent(), array_type->type).type;
+        const size_t element_size_in_bytes = Allocation::get_type_size(ctx.parent->getParent(), slice_elem_type);
+        const uint32_t type_id = array_type->type->is_freeable() ? array_type->type->get_id() : 0;
+        const bool is_indirect = IR::get_type(ctx.parent->getParent(), array_type->type).is_indirect;
+        return builder.CreateCall(Module::Array::array_manip_functions.at("get_arr_slice"),
+            {
+                array_ptr,
+                builder.getInt64(element_size_in_bytes),
+                temp_array_indices,
+                builder.getInt32(type_id),
+                builder.getInt1(is_indirect),
+            } //
+        );
     }
+    llvm::Type *element_type = elem_type_info.is_complex ? PTR_TY : elem_type_info.type;
     const size_t element_size_in_bytes = Allocation::get_type_size(ctx.parent->getParent(), element_type);
     switch (result_type->get_variation()) {
         case Type::Variation::ALIAS:
@@ -4226,6 +4253,7 @@ std::optional<llvm::Value *> Generator::Expression::generate_array_access( //
             // Non-supported type for array access
             THROW_BASIC_ERR(ERR_GENERATING);
             return std::nullopt;
+        case Type::Variation::ARRAY:
         case Type::Variation::DATA:
         case Type::Variation::ENUM:
         case Type::Variation::INTERFACE:
@@ -4271,17 +4299,6 @@ std::optional<llvm::Value *> Generator::Expression::generate_array_access( //
                 return elem_ptr;
             }
             return IR::aligned_load(builder, element_type, elem_ptr, "access_arr_value");
-        }
-        case Type::Variation::ARRAY: {
-            // This is a slicing operation
-            const ArrayType *array_type = result_type->as<ArrayType>();
-            const uint32_t type_id = array_type->type->is_freeable() ? array_type->type->get_id() : 0;
-            const bool is_indirect = IR::get_type(ctx.parent->getParent(), array_type->type).is_indirect;
-            llvm::Value *result = builder.CreateCall(Module::Array::array_manip_functions.at("get_arr_slice"),
-                {array_ptr, builder.getInt64(element_size_in_bytes),                             //
-                    temp_array_indices, builder.getInt32(type_id), builder.getInt1(is_indirect)} //
-            );
-            return result;
         }
     }
 }

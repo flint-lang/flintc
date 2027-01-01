@@ -14,6 +14,7 @@
 #include "parser/ast/statements/grouped_array_assignment_node.hpp"
 #include "parser/ast/statements/instance_call_node_statement.hpp"
 #include "parser/ast/statements/statement_node.hpp"
+#include "parser/type/array_type.hpp"
 
 #include <string>
 
@@ -670,17 +671,24 @@ bool Generator::Allocation::generate_group_declaration_allocations(       //
     return true;
 }
 
-void Generator::Allocation::generate_array_indexing_allocation(              //
-    llvm::IRBuilder<> &builder,                                              //
-    std::vector<std::pair<std::string, llvm::Type *const>> &struct_types,    //
-    const std::vector<std::unique_ptr<ExpressionNode>> &indexing_expressions //
+void Generator::Allocation::generate_array_indexing_allocation(               //
+    llvm::IRBuilder<> &builder,                                               //
+    std::vector<std::pair<std::string, llvm::Type *const>> &struct_types,     //
+    const std::vector<std::unique_ptr<ExpressionNode>> &indexing_expressions, //
+    const bool is_slice                                                       //
 ) {
     size_t idx_size = indexing_expressions.size();
-    for (const auto &idx_expr : indexing_expressions) {
-        if (idx_expr->get_variation() == ExpressionNode::Variation::RANGE_EXPRESSION) {
-            idx_size *= 2;
-            break;
+    bool needs_double = is_slice;
+    if (!needs_double) {
+        for (const auto &idx_expr : indexing_expressions) {
+            if (idx_expr->get_variation() == ExpressionNode::Variation::RANGE_EXPRESSION) {
+                needs_double = true;
+                break;
+            }
         }
+    }
+    if (needs_double) {
+        idx_size *= 2;
     }
     const std::string alloca_name = "arr::idx::" + std::to_string(idx_size);
     if (std::find_if(struct_types.begin(), struct_types.end(), [&](const auto &p) { return p.first == alloca_name; }) //
@@ -695,10 +703,11 @@ void Generator::Allocation::generate_array_indexing_allocation(              //
 void Generator::Allocation::generate_array_indexing_allocation(           //
     llvm::IRBuilder<> &builder,                                           //
     std::vector<std::pair<std::string, llvm::Type *const>> &struct_types, //
-    const std::unique_ptr<ExpressionNode> &indexing_expression            //
+    const std::unique_ptr<ExpressionNode> &indexing_expression,           //
+    const bool is_slice                                                   //
 ) {
     size_t idx_size = 1;
-    if (indexing_expression->get_variation() == ExpressionNode::Variation::RANGE_EXPRESSION) {
+    if (is_slice || indexing_expression->get_variation() == ExpressionNode::Variation::RANGE_EXPRESSION) {
         idx_size *= 2;
     }
     const std::string alloca_name = "arr::idx::" + std::to_string(idx_size);
@@ -725,7 +734,25 @@ bool Generator::Allocation::generate_expression_allocations(              //
                 THROW_BASIC_ERR(ERR_GENERATING);
                 return false;
             }
-            generate_array_indexing_allocation(builder, struct_types, node->indexing_expressions);
+            std::shared_ptr<Type> base_type = node->base_expr->type;
+            if (base_type->get_variation() == Type::Variation::OPTIONAL) {
+                base_type = base_type->as<OptionalType>()->base_type;
+            }
+
+            bool index_is_range = false;
+            for (const auto &index : node->indexing_expressions) {
+                if (index->get_variation() == ExpressionNode::Variation::RANGE_EXPRESSION) {
+                    index_is_range = true;
+                    break;
+                }
+            }
+            const bool is_slice = (node->type->to_string() == "str" && base_type->to_string() == "str") //
+                || index_is_range                                                                       //
+                || (node->type->get_variation() == Type::Variation::ARRAY                               //
+                       && base_type->get_variation() == Type::Variation::ARRAY                          //
+                       && !node->type->equals(base_type->as<ArrayType>()->type));
+
+            generate_array_indexing_allocation(builder, struct_types, node->indexing_expressions, is_slice);
             break;
         }
         case ExpressionNode::Variation::ARRAY_INITIALIZER: {

@@ -1566,12 +1566,14 @@ class Generator {
         /// dimensionality within this function
         ///
         /// @param `builder` The LLVM IRBuilder
-        /// @param `allocations` The map of allocations, where in the key all information like scope ID, call ID, name, etc is encoded
+        /// @param `struct_types` The map of the struct types within the function's Thread Stack struct
         /// @param `indexing_expressions` The indexing expressions of the array
-        static void generate_array_indexing_allocation(                              //
-            llvm::IRBuilder<> &builder,                                              //
-            std::vector<std::pair<std::string, llvm::Type *const>> &struct_types,    //
-            const std::vector<std::unique_ptr<ExpressionNode>> &indexing_expressions //
+        /// @param `is_slice` Whether the access is a slice (result is an array / str slicing str)
+        static void generate_array_indexing_allocation(                               //
+            llvm::IRBuilder<> &builder,                                               //
+            std::vector<std::pair<std::string, llvm::Type *const>> &struct_types,     //
+            const std::vector<std::unique_ptr<ExpressionNode>> &indexing_expressions, //
+            const bool is_slice = false                                               //
         );
 
         /// @function `generate_array_indexing_allocation`
@@ -1581,10 +1583,12 @@ class Generator {
         /// @param `builder` The LLVM IRBuilder
         /// @param `struct_types` The map of the struct types within the function's Thread Stack struct
         /// @param `indexing_expression` The indexing expression of the array
+        /// @param `is_slice` Whether the access is a slice (result is an array / str slicing str)
         static void generate_array_indexing_allocation(                           //
             llvm::IRBuilder<> &builder,                                           //
             std::vector<std::pair<std::string, llvm::Type *const>> &struct_types, //
-            const std::unique_ptr<ExpressionNode> &indexing_expression            //
+            const std::unique_ptr<ExpressionNode> &indexing_expression,           //
+            const bool is_slice = false                                           //
         );
 
         /// @function `generate_expression_allocations`

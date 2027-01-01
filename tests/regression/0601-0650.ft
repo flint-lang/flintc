@@ -91,3 +91,8 @@ test "0616":
 	str path = "regression/0601-0650/0616";
 	str file = "main.ft";
 	test_file_ok_in(path, file, "A is at (10606, 13707)\nB is (17, -161) from A\nC is (-91, 60) from D\nE is at (10379, 13888)\nG is (0, 0) from H\nSHOVEL is between F and C\nF is at (9960, 13817)\nD is between E and B\n");
+
+test "0617":
+	str path = "regression/0601-0650";
+	str file = "0617.ft";
+	test_file_ok($"{path}/{file}", "");
