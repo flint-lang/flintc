@@ -1,0 +1,13 @@
+use Core.assert
+use Core.print
+
+variant Variant:
+	i32, f32, data[str, str];
+
+def main():
+	Variant var = i32(10);
+	switch var:
+		i32(value):            print($"Tag1: {value}\n");
+		f32(value):            print($"Tag2: {value}\n");
+		data[str, str](value): print($"Tag3: {value.($0, $1)}\n");
+		else:                  print("unknown\n");

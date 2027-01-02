@@ -116,3 +116,13 @@ test "0621":
 	str path = "regression/0601-0650";
 	str file = "0621.ft";
 	test_file_ok($"{path}/{file}", "Tag1: 10\n");
+
+test "0622":
+	str path = "regression/0601-0650";
+	str file = "0622.ft";
+	test_file_fail($"{path}/{file}", "Parse Error at regression/0601-0650/0622.ft:13:9\n└──┬┤E0000│\n7  │ def main():\n9  │ »   switch var:\n13 │ »   »   else: print(\"unknown\\n\");\n┌──┴─────────┘\n├─ Default case of switch is unreachable\n└─ The switch already handles all possible cases without the default branch, it can be removed\n");
+
+test "0623":
+	str path = "regression/0601-0650";
+	str file = "0623.ft";
+	test_file_fail($"{path}/{file}", "Parse Error at regression/0601-0650/0623.ft:13:9\n└──┬┤E0000│\n7  │ def main():\n9  │ »   switch var:\n13 │ »   »   else:                  print(\"unknown\\n\");\n┌──┴─────────┘\n├─ Default case of switch is unreachable\n└─ The switch already handles all possible cases without the default branch, it can be removed\n");

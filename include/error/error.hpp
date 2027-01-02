@@ -107,6 +107,7 @@
 #include "error_types/parsing/scopes/err_missing_body.hpp"                 // IWYU pragma: keep
 #include "error_types/parsing/scopes/err_missing_colon.hpp"                // IWYU pragma: keep
 #include "error_types/parsing/scopes/err_missing_semicolon.hpp"            // IWYU pragma: keep
+#include "error_types/parsing/scopes/err_switch_default_unreachable.hpp"   // IWYU pragma: keep
 #include "error_types/parsing/scopes/err_switch_variant_nonexhaustive.hpp" // IWYU pragma: keep
 
 #include "error_types/parsing/statements/err_stmt_dangling_catch.hpp"                    // IWYU pragma: keep

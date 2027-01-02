@@ -1,0 +1,13 @@
+use Core.assert
+use Core.print
+
+variant Variant:
+	Tag1(i32), Tag2(f32), Tag3(str, str);
+
+def main():
+	Variant var = Variant.Tag1(10);
+	switch var:
+		Variant.Tag1(value): print($"Tag1: {value}\n");
+		Variant.Tag2(value): print($"Tag2: {value}\n");
+		Variant.Tag3(value): print($"Tag3: {value.($0, $1)}\n");
+		else: print("unknown\n");

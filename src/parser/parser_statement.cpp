@@ -1216,7 +1216,7 @@ bool Parser::create_variant_switch_branches(    //
     // A match can either be tagged or untagged. For now, we only focus on untagged variants, so the "match" must be a type followed by
     // '(IDENTIFIER)' where, similar to the optional switch, the 'value' of the variant is directly accessible through that identifier as a
     // "pointer"
-    bool is_default_present = false;
+    std::optional<PosTriple> default_pos = std::nullopt;
     for (auto line_it = body.begin(); line_it != body.end();) {
         const token_slice &tokens = line_it->tokens;
         // First, get all tokens until the colon to be able to parse the matching expression
@@ -1248,7 +1248,7 @@ bool Parser::create_variant_switch_branches(    //
                     THROW_BASIC_ERR(ERR_PARSING);
                     return false;
                 }
-                is_default_present = true;
+                default_pos = get_pos_triple(match_tokens);
                 branch_indices.push_back(-1);
                 continue;
             }
@@ -1353,16 +1353,12 @@ bool Parser::create_variant_switch_branches(    //
             return false;
         }
     }
-    const size_t real_case_count = is_default_present ? branch_indices.size() - 1 : branch_indices.size();
-    if (is_default_present && real_case_count == possible_types.size()) {
-        // Default-branch is unreachable as the switch is already exhaustive without it
-        THROW_BASIC_ERR(ERR_PARSING);
+    const size_t real_case_count = default_pos.has_value() ? branch_indices.size() - 1 : branch_indices.size();
+    if (default_pos.has_value() && real_case_count == possible_types.size()) {
+        THROW_ERR(ErrSwitchDefaultUnreachable, ERR_PARSING, file_hash, default_pos.value());
         return false;
     }
-    if (!is_default_present && (real_case_count != possible_types.size())) {
-        // Either we have a default branch and all variant types are matched
-        // Or we don't have a default branch and not all variant types are matched
-        // Either way, we don't have a branch for every possible type of the variant, so that's an error
+    if (!default_pos.has_value() && (real_case_count != possible_types.size())) {
         std::vector<std::pair<std::optional<std::string>, std::shared_ptr<Type>>> nonmatched_types = possible_types;
         for (auto it = branch_indices.rbegin(); it != branch_indices.rend(); ++it) {
             nonmatched_types.erase(nonmatched_types.begin() + (*it - 1));
