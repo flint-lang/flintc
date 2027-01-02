@@ -1354,11 +1354,20 @@ bool Parser::create_variant_switch_branches(    //
         }
     }
     const size_t real_case_count = is_default_present ? branch_indices.size() - 1 : branch_indices.size();
-    if (is_default_present == (real_case_count == possible_types.size())) {
+    if (is_default_present && real_case_count == possible_types.size()) {
+        // Default-branch is unreachable as the switch is already exhaustive without it
+        THROW_BASIC_ERR(ERR_PARSING);
+        return false;
+    }
+    if (!is_default_present && (real_case_count != possible_types.size())) {
         // Either we have a default branch and all variant types are matched
         // Or we don't have a default branch and not all variant types are matched
         // Either way, we don't have a branch for every possible type of the variant, so that's an error
-        THROW_BASIC_ERR(ERR_PARSING);
+        std::vector<std::pair<std::optional<std::string>, std::shared_ptr<Type>>> nonmatched_types = possible_types;
+        for (auto it = branch_indices.rbegin(); it != branch_indices.rend(); ++it) {
+            nonmatched_types.erase(nonmatched_types.begin() + (*it - 1));
+        }
+        THROW_ERR(ErrSwitchVariantNonexhaustive, ERR_PARSING, file_hash, ctx.tokens, switcher_type->to_string(), nonmatched_types);
         return false;
     }
     return true;

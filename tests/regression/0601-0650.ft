@@ -96,3 +96,23 @@ test "0617":
 	str path = "regression/0601-0650";
 	str file = "0617.ft";
 	test_file_ok($"{path}/{file}", "");
+
+test "0618":
+	str path = "regression/0601-0650";
+	str file = "0618.ft";
+	test_file_fail($"{path}/{file}", "Parse Error at regression/0601-0650/0618.ft:9:5\n└─┬┤E0000│\n7 │ def main():\n9 │ »   switch var:\n┌─┴─────┘\n├─ Nonexhaustive variant switch detected. These cases are not handled:\n│   ├─ Variant.Tag2(value):\n│   └─ Variant.Tag3(value):\n└─ To resolve this, either add a default 'else:' case as a switch branch or handle all possible cases\n");
+
+test "0619":
+	str path = "regression/0601-0650";
+	str file = "0619.ft";
+	test_file_ok($"{path}/{file}", "Tag1: 10\n");
+
+test "0620":
+	str path = "regression/0601-0650";
+	str file = "0620.ft";
+	test_file_fail($"{path}/{file}", "Parse Error at regression/0601-0650/0620.ft:9:5\n└─┬┤E0000│\n7 │ def main():\n9 │ »   switch var:\n┌─┴─────┘\n├─ Nonexhaustive variant switch detected. These cases are not handled:\n│   ├─ f32(value):\n│   └─ data[str, str](value):\n└─ To resolve this, either add a default 'else:' case as a switch branch or handle all possible cases\n");
+
+test "0621":
+	str path = "regression/0601-0650";
+	str file = "0621.ft";
+	test_file_ok($"{path}/{file}", "Tag1: 10\n");
